@@ -1,0 +1,7 @@
+/target/
+/tools/*/target/
+*.tar.gz
+*.pkg.tar.zst
+/dist/
+*.log
+.DS_Store

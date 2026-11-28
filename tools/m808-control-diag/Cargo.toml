@@ -1,0 +1,12 @@
+[package]
+name = "m808-control-diag"
+version = "0.1.0"
+edition = "2021"
+description = "Diagnostico somente leitura do Redragon Storm M808 (04d9:fc5f)"
+
+[dependencies]
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
