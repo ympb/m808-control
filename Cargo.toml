@@ -1,0 +1,20 @@
+[package]
+name = "m808-control"
+version = "0.1.0"
+edition = "2021"
+description = "Configurador nativo Linux para Redragon Storm M808"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "m808_control"
+path = "src/lib.rs"
+
+[[bin]]
+name = "m808-control"
+path = "src/main.rs"
+
+[dependencies]
+gtk4 = { version = "0.9", features = ["v4_12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"

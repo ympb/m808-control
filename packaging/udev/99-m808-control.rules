@@ -1,0 +1,16 @@
+# M808 Control — acesso ao Redragon Storm M808 (Holtek 04d9:fc5f)
+#
+# Regra INTENCIONALMENTE restrita:
+#   - apenas VID 04d9 / PID fc5f
+#   - apenas os subsistemas "hidraw" e "usb" (usbfs)
+#   - sem MODE="0666" e sem acesso a outros Holtek
+#   - GROUP="wheel" + MODE="0660": o usuario ja pertence a wheel
+#   - TAG+="uaccess" e mantido para sessoes onde a ACL funciona
+# Nota: neste CachyOS, TAG+="uaccess" sozinho nao criou ACL; GROUP foi necessario.
+#
+# Instalar:  sudo ./scripts/install-udev.sh
+# Remover:   sudo ./scripts/uninstall-udev.sh
+# Verificar: tools/m808-control-diag/target/release/m808-control-diag --check-perms
+
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="04d9", ATTRS{idProduct}=="fc5f", GROUP="wheel", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="04d9", ATTR{idProduct}=="fc5f", GROUP="wheel", MODE="0660", TAG+="uaccess"

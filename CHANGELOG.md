@@ -1,0 +1,39 @@
+# Changelog
+
+## 0.1.0 — 2026-11-28
+
+Primeira versão de desenvolvimento (não é um release público).
+
+### Adicionado
+
+- Relatórios das Fases 0–2: ambiente, identificação do hardware e pesquisa de projetos.
+- Regra udev restrita a `04d9:fc5f` (`GROUP="wheel", MODE="0660"`) e scripts de instalação/remoção.
+- CLI `m808-control-diag` (Rust, somente leitura): detecção, report descriptors, `GET_REPORT`, exportação TXT/JSON.
+- Engenharia reversa responsável: sessão `f5`, leitura `f2`, cabeçalho de resposta validado no hardware.
+- Backend Rust: protocolo, validação, transporte hidraw, detecção, estado, dispositivo, mock, persistência, capacidades, fila de comandos e fluxo `apply` com `dry_run`.
+- GUI GTK4: design system AMOLED, sidebar, Dashboard, DPI, Lighting, Device, Settings e páginas desabilitadas com motivo.
+- Edição local na GUI (DPI, polling, RGB) ligada ao `ApplyPlan`, com prévia dos bytes exatos.
+- Aplicação real: confirmação explícita → backup → sessão → `f3` → commit `f1` por bit → releitura para confirmar.
+- Reenumeração USB automática (`USBDEVFS_RESET`) após mudanças de DPI/polling, para o sensor adotar o valor imediatamente sem reconexão manual.
+- Botão Aplicar passou a acompanhar as alterações pendentes: depois de aplicar, basta editar de novo e clicar em Aplicar — não é preciso reconectar.
+- Conexão automática na abertura: botão "Conectar" removido.
+- Roda de cor GTK na página Lighting, sincronizada com R/G/B, e seletor de velocidade.
+- Efeitos do driver RDCfg/Dragonize (Desligado, Respiração, Arco-íris/Neon, Estático, Onda, Esteira, Reativo, Flash) com aviso de que não foram validados visualmente no M808.
+- Página Buttons: 9 slots editáveis com **54 ações documentadas** agrupadas por categoria (básico, DPI/perfil, mídia, tecla única, atalhos, macros 1–15 e fire key). Slot 3 desconhecido e slots 10/11 bloqueados. Seletor agora mostra o código real de cada ação ao lado.
+- Macros: leitura dos 15 slots × 200 bytes, decodificação/edição de eventos e escrita com commit `0x08`.
+- Profiles: leitura dos 5 perfis onboard, ativação com commit `0x01`, salvar/carregar perfis locais em JSON versionado.
+- Layout responsivo: Dashboard 2×2, tamanho mínimo explícito e expansão do conteúdo (evita cortes em janelas ladrilhadas).
+- Regra opcional do Hyprland para abrir a janela flutuando e centralizada (`packaging/hyprland/30-m808-control.conf`).
+- Identidade própria (SVG + PNG), entrada `.desktop`, PKGBUILD para CachyOS/Arch e LICENSE GPL-3.0-or-later.
+
+### Não incluído
+
+- Escrita real no mouse (`f3`/`f1`).
+- Troca de perfil, remapeamento de botões, macros, perfis de exemplo e backup/restauração completos.
+- Hotplug, logs na UI, auto-perfil, ícone na bandeja e AppImage.
+
+### Verificações
+
+- `cargo test --offline`: 41 testes, 0 falhas.
+- `cargo build`: OK; janela GTK listada no Hyprland/Wayland.
+- Comandos `f2` de leitura executados no mouse real; nenhuma configuração alterada.

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=M808 Control
+GenericName=Mouse Configurator
+Comment=Configurador nativo para Redragon Storm M808
+Exec=m808-control --gui
+TryExec=m808-control
+Icon=m808-control
+Terminal=false
+StartupNotify=true
+Categories=Settings;HardwareSettings;
+Keywords=mouse;redragon;m808;hid;wayland;
+StartupWMClass=com.m808control.M808Control
