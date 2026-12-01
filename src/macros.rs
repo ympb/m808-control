@@ -12,6 +12,68 @@ pub const SLOTS: usize = 15;
 pub const SLOT_LEN: usize = 200;
 pub const BASE: u16 = 0x0478;
 
+/// Como a macro é disparada pelo botão ao qual foi atribuída.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MacroMode {
+    /// Executa a sequência `loops` vezes.
+    Loop,
+    /// Repete enquanto o botão está segurado.
+    WhileHeld,
+    /// Repete até o botão ser pressionado de novo.
+    Toggle,
+}
+
+/// Metadados que o gerenciador original mostra por macro.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MacroMeta {
+    pub name: String,
+    pub mode: MacroMode,
+    pub loops: u32,
+    pub record_delay: bool,
+    pub use_default_delay: bool,
+    pub default_delay: u32,
+}
+
+impl Default for MacroMeta {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            mode: MacroMode::Loop,
+            loops: 1,
+            record_delay: true,
+            use_default_delay: true,
+            default_delay: 10,
+        }
+    }
+}
+
+/// Código de atribuição de macro em um botão (`91 SLOT FLAGS LOOPS`).
+pub fn binding(slot: u8, mode: MacroMode, loops: u32) -> [u8; 4] {
+    match mode {
+        MacroMode::WhileHeld => [0x91, slot | 0x80, 0xff, 0xff],
+        MacroMode::Toggle => [0x91, slot | 0x40, 0xff, 0xff],
+        MacroMode::Loop => {
+            let n = loops.clamp(1, 255) as u16;
+            [0x91, slot, n as u8, (n >> 8) as u8]
+        }
+    }
+}
+
+pub fn parse_binding(b: [u8; 4]) -> Option<(u8, MacroMode, u32)> {
+    if b[0] != 0x91 {
+        return None;
+    }
+    let flags = b[1];
+    let slot = flags & 0x3f;
+    if flags & 0x80 != 0 {
+        Some((slot, MacroMode::WhileHeld, u16::MAX as u32))
+    } else if flags & 0x40 != 0 {
+        Some((slot, MacroMode::Toggle, u16::MAX as u32))
+    } else {
+        Some((slot, MacroMode::Loop, u16::from_le_bytes([b[2], b[3]]) as u32))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
     KeyDown(u8),
@@ -124,6 +186,18 @@ mod tests {
     #[test]
     fn slot_vazio_decodifica_vazio() {
         assert!(decode(&[0u8; SLOT_LEN]).is_empty());
+    }
+
+    #[test]
+    fn modos_de_disparo() {
+        let l = binding(2, MacroMode::Loop, 5);
+        assert_eq!(l, [0x91, 2, 5, 0]);
+        assert_eq!(parse_binding(l), Some((2, MacroMode::Loop, 5)));
+        let w = binding(0, MacroMode::WhileHeld, 1);
+        assert_eq!(w, [0x91, 0x80, 0xff, 0xff]);
+        let t = binding(14, MacroMode::Toggle, 1);
+        assert_eq!(t, [0x91, 0x4e, 0xff, 0xff]);
+        assert_eq!(parse_binding([0x81, 0, 0, 0]), None);
     }
 
     #[test]

@@ -152,6 +152,62 @@ pub fn backup_macros(slots: &[[u8; crate::macros::SLOT_LEN]]) -> Result<PathBuf,
     })
 }
 
+/// Biblioteca local de macros: slots crus + metadados do gerenciador.
+#[derive(Debug, Serialize, Deserialize)]
+struct MacroLibrary {
+    schema_version: u32,
+    saved_at_unix: u64,
+    slots: Vec<Vec<u8>>,
+    metas: Vec<crate::macros::MacroMeta>,
+}
+
+pub fn save_macros(
+    name: &str,
+    slots: &[[u8; crate::macros::SLOT_LEN]],
+    metas: &[crate::macros::MacroMeta],
+) -> Result<PathBuf, M808Error> {
+    ensure_dirs(&config_dir())?;
+    let name = safe_name(name)?;
+    let lib = MacroLibrary {
+        schema_version: SCHEMA_VERSION,
+        saved_at_unix: now(),
+        slots: slots.iter().map(|s| s.to_vec()).collect(),
+        metas: metas.to_vec(),
+    };
+    let texto = serde_json::to_string_pretty(&lib)
+        .map_err(|e| M808Error::Persistence(e.to_string()))?;
+    let path = config_dir().join("macros").join(format!("{}.json", name));
+    std::fs::write(&path, texto).map_err(|e| M808Error::Persistence(e.to_string()))?;
+    Ok(path)
+}
+
+pub fn load_macros(
+    name: &str,
+) -> Result<(Vec<[u8; crate::macros::SLOT_LEN]>, Vec<crate::macros::MacroMeta>), M808Error> {
+    let name = safe_name(name)?;
+    let path = config_dir().join("macros").join(format!("{}.json", name));
+    let texto = std::fs::read_to_string(&path)
+        .map_err(|_| M808Error::Persistence("arquivo não encontrado".into()))?;
+    let lib: MacroLibrary = serde_json::from_str(&texto)
+        .map_err(|e| M808Error::Persistence(format!("JSON inválido: {}", e)))?;
+    if lib.schema_version != SCHEMA_VERSION {
+        return Err(M808Error::Persistence("schema de macros incompatível".into()));
+    }
+    if lib.slots.len() != crate::macros::SLOTS || lib.metas.len() != crate::macros::SLOTS {
+        return Err(M808Error::Persistence("biblioteca de macros incompleta".into()));
+    }
+    let mut slots = Vec::with_capacity(crate::macros::SLOTS);
+    for s in lib.slots {
+        if s.len() != crate::macros::SLOT_LEN {
+            return Err(M808Error::Persistence("slot de macro com tamanho inválido".into()));
+        }
+        let mut arr = [0u8; crate::macros::SLOT_LEN];
+        arr.copy_from_slice(&s);
+        slots.push(arr);
+    }
+    Ok((slots, lib.metas))
+}
+
 /// Compatibilidade: backup genérico (não usado pelo fluxo atual).
 pub fn backup<T: Serialize>(label: &str, data: &T) -> Result<PathBuf, M808Error> {
     save_json(&config_dir(), "backups", label, data)
@@ -199,6 +255,30 @@ mod tests {
         let dir = std::env::temp_dir();
         assert!(save_json(&dir, "profiles", "../ruim", &sample()).is_err());
         assert!(save_json(&dir, "profiles", "", &sample()).is_err());
+    }
+
+    #[test]
+    fn salva_e_carrega_biblioteca_de_macros() {
+        use crate::macros::{MacroMeta, SLOTS, SLOT_LEN};
+        let dir = std::env::temp_dir().join(format!("m808-macros-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let slots = vec![[0u8; SLOT_LEN]; SLOTS];
+        let metas = vec![MacroMeta::default(); SLOTS];
+        // usa o diretório temporário diretamente para não depender de HOME
+        let lib = MacroLibrary {
+            schema_version: SCHEMA_VERSION,
+            saved_at_unix: 1,
+            slots: slots.iter().map(|s| s.to_vec()).collect(),
+            metas: metas.clone(),
+        };
+        let texto = serde_json::to_string(&lib).unwrap();
+        let path = dir.join("teste.json");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, texto).unwrap();
+        let lido: MacroLibrary = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert_eq!(lido.metas.len(), SLOTS);
+        assert_eq!(lido.slots[0].len(), SLOT_LEN);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-01
+
+- DPI: teto corrigido para **12200 CPI** (faixa oficial do M808-RGB, sensor `0xcff`).
+- Botões: leitura/escrita nos endereços reais do modelo (8 botões + roda em `0x9a/0x9e`) — os slots da roda estavam errados.
+- Macros: nome, modo (N vezes / enquanto segurado / alternar), loops 1–255, delay padrão, gravar delays, gravação de teclas com a janela em foco, mover/duplicar/copiar/recortar/colar/editar/excluir eventos, limpar slot e biblioteca local em JSON.
+- Auditoria documentada em `docs/10-auditoria-macros-dpi.md`.
+
 ## 0.1.1 — 2026-11-28
 
 - Backup passa a ser **um único arquivo** (`~/.config/m808-control/backups/latest.json`), sobrescrito a cada operação, contendo configuração e macros juntos.

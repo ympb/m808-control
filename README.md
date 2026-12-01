@@ -9,7 +9,7 @@ Repositório: https://github.com/ympb/m808-control · Release: https://github.co
 ## Instalação rápida (CachyOS / Arch)
 
 ```bash
-sudo pacman -U https://github.com/ympb/m808-control/releases/download/v0.1.1/m808-control-0.1.0-11-x86_64.pkg.tar.zst
+sudo pacman -U https://github.com/ympb/m808-control/releases/download/v0.1.2/m808-control-0.1.0-12-x86_64.pkg.tar.zst
 ```
 
 Se a regra udev ainda não estiver instalada:
@@ -63,6 +63,7 @@ CachyOS (Arch Linux), Hyprland 0.57.2, Wayland, x86_64.
 - [Backend — módulos](docs/07-backend-modulos.md)
 - [GUI — primeira fatia](docs/08-gui-primeira-fatia.md)
 - [Empacotamento e identidade](docs/09-empacotamento.md)
+- [Auditoria Macros e DPI](docs/10-auditoria-macros-dpi.md)
 - [Evidências brutas](docs/evidencias/)
 
 ## Diagnóstico CLI

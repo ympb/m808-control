@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use crate::error::M808Error;
 use crate::protocol::{
-    choose_report, read_packet, session_packet, validate_reply, ACTIVE_PROFILE, BUTTON_OFFSET,
-    DPI_OFFSET, LED_BASE, POLLING, PROFILE_BASE, SIZE_2,
+    choose_report, read_packet, session_packet, validate_reply, ACTIVE_PROFILE, DPI_OFFSET,
+    LED_BASE, POLLING, PROFILE_BASE, SIZE_2,
 };
 use crate::state::{DeviceConfig, DpiStage, Lighting, ProfileConfig};
 use crate::transport::Transport;
@@ -71,12 +71,7 @@ impl<T: Transport> DeviceManager<T> {
                     .collect();
                 let polling = self.read_field(POLLING + 2 * p as u16, 1)?[0];
                 let led = self.read_field(LED_BASE + 8 * p as u16, 7)?;
-                let raw_buttons = self.read_field(base + BUTTON_OFFSET, 44)?;
-                let buttons = raw_buttons
-                    .chunks(4)
-                    .take(11)
-                    .map(|c| [c[0], c[1], c[2], c[3]])
-                    .collect();
+                let buttons = self.read_buttons(base)?;
                 out.push(ProfileConfig {
                     index: p as u8,
                     active_stage: stage,
@@ -119,6 +114,16 @@ impl<T: Transport> DeviceManager<T> {
         result
     }
 
+    /// Lê os botões nos endereços do modelo M808 (8 botões + roda up/down).
+    fn read_buttons(&mut self, base: u16) -> Result<Vec<[u8; 4]>, M808Error> {
+        let mut out = Vec::with_capacity(crate::buttons::SLOT_OFFSETS.len());
+        for off in crate::buttons::SLOT_OFFSETS {
+            let b = self.read_field(base + off, 4)?;
+            out.push([b[0], b[1], b[2], b[3]]);
+        }
+        Ok(out)
+    }
+
     /// Lê o perfil ativo e seus campos. A sessão sempre é fechada, mesmo em erro.
     pub fn read_config(&mut self) -> Result<DeviceConfig, M808Error> {
         self.transport
@@ -146,12 +151,7 @@ impl<T: Transport> DeviceManager<T> {
 
             let polling = self.read_field(POLLING + 2 * idx as u16, 1)?[0];
             let led = self.read_field(LED_BASE + 8 * idx as u16, 7)?;
-            let raw_buttons = self.read_field(base + BUTTON_OFFSET, 44)?;
-            let buttons = raw_buttons
-                .chunks(4)
-                .take(11)
-                .map(|c| [c[0], c[1], c[2], c[3]])
-                .collect();
+            let buttons = self.read_buttons(base)?;
 
             let lighting = Lighting {
                 r: led[0],
@@ -201,9 +201,8 @@ mod tests {
             0x00, 0x12, 0x00, 0x00,
         ];
         let light = [0xff, 0x00, 0x00, 0x01, 0x08, 0x08, 0x03];
-        let mut buttons = Vec::new();
-        for b in [
-            [0x81u8, 0, 0, 0],
+        let botoes: [[u8; 4]; 10] = [
+            [0x81, 0, 0, 0],
             [0x82, 0xff, 0, 0],
             [0x01, 4, 4, 2],
             [0x85, 0, 0, 0],
@@ -212,19 +211,19 @@ mod tests {
             [0x89, 0, 0, 0],
             [0x9b, 4, 0, 0],
             [0x8d, 0, 0, 0],
-            [0, 0, 0, 0],
-            [0, 0, 0, 0],
-        ] {
-            buttons.extend_from_slice(&b);
-        }
-        MockTransport::with_replies(vec![
+            [0x8b, 0, 0, 0],
+        ];
+        let mut replies = vec![
             reply(ACTIVE_PROFILE, &[0x00]),
-            reply(0x0042, &[0x00]),
-            reply(0x0044, &dpi),
+            reply(PROFILE_BASE[0] + 2, &[0x00]),
+            reply(PROFILE_BASE[0] + DPI_OFFSET, &dpi),
             reply(POLLING, &[0x01]),
             reply(LED_BASE, &light),
-            reply(0x0082, &buttons),
-        ])
+        ];
+        for (off, b) in crate::buttons::SLOT_OFFSETS.iter().zip(botoes.iter()) {
+            replies.push(reply(PROFILE_BASE[0] + off, b));
+        }
+        MockTransport::with_replies(replies)
     }
 
     #[test]
@@ -244,8 +243,8 @@ mod tests {
         let sent = mgr.transport.sent_packets();
         assert_eq!(&sent[0][..3], &[0x02, 0xf5, 0x00]);
         assert_eq!(&sent[sent.len() - 1][..3], &[0x02, 0xf5, 0x01]);
-        assert_eq!(mgr.transport.count_prefix(&[0x02, 0xf2]), 4);
-        assert_eq!(mgr.transport.count_prefix(&[0x03, 0xf2]), 2);
+        assert_eq!(mgr.transport.count_prefix(&[0x02, 0xf2]), 14);
+        assert_eq!(mgr.transport.count_prefix(&[0x03, 0xf2]), 1);
     }
 
     #[test]
@@ -256,7 +255,9 @@ mod tests {
             replies.push(reply(base + DPI_OFFSET, &[1, 0x12, 0, 0x12, 0, 0]));
             replies.push(reply(POLLING + 2 * p as u16, &[1]));
             replies.push(reply(LED_BASE + 8 * p as u16, &[255, 0, 0, 1, 8, 8, 3]));
-            replies.push(reply(base + BUTTON_OFFSET, &[0x81u8, 0, 0, 0]));
+            for off in crate::buttons::SLOT_OFFSETS {
+                replies.push(reply(base + off, &[0x81u8, 0, 0, 0]));
+            }
         }
         let t = MockTransport::with_replies(replies);
         let mut mgr = DeviceManager::new(t);

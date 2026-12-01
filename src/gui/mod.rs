@@ -17,7 +17,7 @@ use gtk::prelude::*;
 use gtk::{
     Align, Application, ApplicationWindow, Box, Button, ButtonsType, CheckButton, ColorDialogButton,
     ComboBoxText, Entry, Frame, HeaderBar, Label, ListBox, MessageDialog, MessageType, Orientation,
-    ResponseType, ScrolledWindow, SpinButton, Stack,
+    ResponseType, ScrolledWindow, SpinButton, Stack, ToggleButton,
 };
 
 use crate::apply::{apply_active_profile, apply_macros, apply_plan, ApplyPlan};
@@ -63,18 +63,40 @@ struct ProfilesView {
 #[derive(Clone)]
 struct MacrosView {
     slots: ListBox,
-    events: Label,
+    events: ListBox,
     add_kind: ComboBoxText,
     code: SpinButton,
     add: Button,
     remove: Button,
+    up: Button,
+    down: Button,
+    duplicate: Button,
+    insert_delay: Button,
+    copy: Button,
+    cut: Button,
+    paste: Button,
+    edit_sel: Button,
+    clear: Button,
     apply: Button,
+    name: Entry,
+    mode: ComboBoxText,
+    loops: SpinButton,
+    default_delay: SpinButton,
+    record_delay: CheckButton,
+    use_default_delay: CheckButton,
+    library_name: Entry,
+    save: Button,
+    load: Button,
+    record: ToggleButton,
 }
 
 #[derive(Clone)]
 struct ButtonsView {
     combos: Vec<ComboBoxText>,
     current: Vec<Label>,
+    macro_slot: ComboBoxText,
+    macro_mode: ComboBoxText,
+    macro_loops: SpinButton,
 }
 
 #[derive(Clone)]
@@ -109,6 +131,11 @@ struct UiState {
     macro_slots: Rc<RefCell<Option<Vec<[u8; crate::macros::SLOT_LEN]>>>>,
     local_macros: Rc<RefCell<Option<Vec<[u8; crate::macros::SLOT_LEN]>>>>,
     selected_macro: Rc<RefCell<usize>>,
+    selected_event: Rc<RefCell<Option<usize>>>,
+    macro_meta: Rc<RefCell<Option<Vec<crate::macros::MacroMeta>>>>,
+    macro_clipboard: Rc<RefCell<Option<crate::macros::Event>>>,
+    recording: Rc<RefCell<bool>>,
+    last_key_time: Rc<RefCell<Option<std::time::Instant>>>,
     selected_profile: Rc<RefCell<usize>>,
     lighting: LightingView,
 }
@@ -261,11 +288,30 @@ fn build_ui(app: &Application) {
         macro_slots: Rc::new(RefCell::new(None)),
         local_macros: Rc::new(RefCell::new(None)),
         selected_macro: Rc::new(RefCell::new(0)),
+        selected_event: Rc::new(RefCell::new(None)),
+        macro_meta: Rc::new(RefCell::new(None)),
+        macro_clipboard: Rc::new(RefCell::new(None)),
+        recording: Rc::new(RefCell::new(false)),
+        last_key_time: Rc::new(RefCell::new(None)),
         selected_profile: Rc::new(RefCell::new(0)),
         lighting: lighting.clone(),
     };
 
     wire_editing(&state);
+
+    // Gravação de macro: captura de teclado somente com a janela em foco
+    // (Wayland não oferece hook global, mesma limitação do Dragonize).
+    let controller = gtk::EventControllerKey::new();
+    let s = state.clone();
+    controller.connect_key_pressed(move |_, key, _, _| {
+        record_key(&s, key, true);
+        gtk::glib::Propagation::Proceed
+    });
+    let s = state.clone();
+    controller.connect_key_released(move |_, key, _, _| {
+        record_key(&s, key, false);
+    });
+    window.add_controller(controller);
 
     content.append(&header);
     let scroll = ScrolledWindow::new();
@@ -346,6 +392,15 @@ fn connect_clicked(state: &UiState) {
         Ok(slots) => {
             *state.macro_slots.borrow_mut() = Some(slots.clone());
             *state.local_macros.borrow_mut() = Some(slots);
+            if state.macro_meta.borrow().is_none() {
+                let metas: Vec<_> = (0..crate::macros::SLOTS)
+                    .map(|i| crate::macros::MacroMeta {
+                        name: format!("Macro {}", i + 1),
+                        ..Default::default()
+                    })
+                    .collect();
+                *state.macro_meta.borrow_mut() = Some(metas);
+            }
             refresh_macro_view(state);
             state.macros.apply.set_sensitive(false);
         }
@@ -446,6 +501,18 @@ fn populate_controls(state: &UiState, cfg: &DeviceConfig) {
     }
     for (i, combo) in state.buttons.combos.iter().enumerate() {
         let bytes = p.buttons.get(i).copied().unwrap_or([0; 4]);
+        if let Some((slot, mode, loops)) = crate::macros::parse_binding(bytes) {
+            state.buttons.macro_slot.set_active(Some(slot as u32));
+            let id = match mode {
+                crate::macros::MacroMode::Loop => "loop",
+                crate::macros::MacroMode::WhileHeld => "held",
+                crate::macros::MacroMode::Toggle => "toggle",
+            };
+            state.buttons.macro_mode.set_active_id(Some(id));
+            if mode == crate::macros::MacroMode::Loop {
+                state.buttons.macro_loops.set_value(loops as f64);
+            }
+        }
         if let Some(idx) = crate::buttons::index_of(bytes) {
             combo.set_active(Some(idx as u32));
         }
@@ -522,7 +589,23 @@ fn collect_local(state: &UiState) -> Option<DeviceConfig> {
         if let Some(id) = combo.active_id() {
             if let Ok(idx) = id.parse::<usize>() {
                 if let Some(action) = crate::buttons::ACTIONS.get(idx) {
-                    *stage_button = action.bytes;
+                    if action.bytes[0] == 0x91 {
+                        let slot = state
+                            .buttons
+                            .macro_slot
+                            .active_id()
+                            .and_then(|v| v.parse::<u8>().ok())
+                            .unwrap_or(0);
+                        let mode = match state.buttons.macro_mode.active_id().as_deref() {
+                            Some("held") => crate::macros::MacroMode::WhileHeld,
+                            Some("toggle") => crate::macros::MacroMode::Toggle,
+                            _ => crate::macros::MacroMode::Loop,
+                        };
+                        let loops = state.buttons.macro_loops.value() as u32;
+                        *stage_button = crate::macros::binding(slot, mode, loops);
+                    } else {
+                        *stage_button = action.bytes;
+                    }
                 }
             }
         }
@@ -653,6 +736,12 @@ fn wire_editing(state: &UiState) {
             edit(&s);
         });
     }
+    let s = state.clone();
+    state.buttons.macro_slot.connect_changed(move |_| edit(&s));
+    let s = state.clone();
+    state.buttons.macro_mode.connect_changed(move |_| edit(&s));
+    let s = state.clone();
+    state.buttons.macro_loops.connect_value_changed(move |_| edit(&s));
 
     // --- Profiles ---
     let s = state.clone();
@@ -766,6 +855,15 @@ fn wire_editing(state: &UiState) {
     });
 
     let s = state.clone();
+    state.macros.events.connect_row_selected(move |_, row| {
+        if let Some(r) = row {
+            if let Ok(i) = r.widget_name().parse::<usize>() {
+                *s.selected_event.borrow_mut() = Some(i);
+            }
+        }
+    });
+
+    let s = state.clone();
     state.macros.add.connect_clicked(move |_| {
         let idx = *s.selected_macro.borrow();
         let Some(mut all) = s.local_macros.borrow().clone() else {
@@ -799,11 +897,246 @@ fn wire_editing(state: &UiState) {
             return;
         };
         let mut eventos = crate::macros::decode(&all[idx]);
-        eventos.pop();
+        let ev = s.selected_event.borrow().to_owned();
+        if let Some(i) = ev {
+            if i < eventos.len() {
+                eventos.remove(i);
+                *s.selected_event.borrow_mut() = Some(i.saturating_sub(1));
+            }
+        } else {
+            eventos.pop();
+        }
         if let Some(slot) = crate::macros::encode(&eventos) {
             all[idx] = slot;
             *s.local_macros.borrow_mut() = Some(all);
             refresh_macro_view(&s);
+        }
+    });
+
+    let s = state.clone();
+    state.macros.record.connect_toggled(move |btn| {
+        let ativo = btn.is_active();
+        *s.recording.borrow_mut() = ativo;
+        *s.last_key_time.borrow_mut() = None;
+        if ativo {
+            s.dashboard.status.set_label(
+                "Gravando: teclas são capturadas apenas enquanto esta janela estiver em foco.",
+            );
+        }
+    });
+
+    // Metadados da macro selecionada
+    let edit_meta = |s: &UiState| {
+        let idx = *s.selected_macro.borrow();
+        let Some(mut metas) = s.macro_meta.borrow().clone() else {
+            return;
+        };
+        if let Some(m) = metas.get_mut(idx) {
+            m.name = s.macros.name.text().to_string();
+            m.mode = match s.macros.mode.active_id().as_deref() {
+                Some("held") => crate::macros::MacroMode::WhileHeld,
+                Some("toggle") => crate::macros::MacroMode::Toggle,
+                _ => crate::macros::MacroMode::Loop,
+            };
+            m.loops = s.macros.loops.value() as u32;
+            m.default_delay = s.macros.default_delay.value() as u32;
+            m.record_delay = s.macros.record_delay.is_active();
+            m.use_default_delay = s.macros.use_default_delay.is_active();
+        }
+        *s.macro_meta.borrow_mut() = Some(metas);
+    };
+
+    let s = state.clone();
+    state.macros.name.connect_changed(move |_| edit_meta(&s));
+    let s = state.clone();
+    state.macros.mode.connect_changed(move |_| edit_meta(&s));
+    let s = state.clone();
+    state.macros.loops.connect_value_changed(move |_| edit_meta(&s));
+    let s = state.clone();
+    state
+        .macros
+        .default_delay
+        .connect_value_changed(move |_| edit_meta(&s));
+    let s = state.clone();
+    state
+        .macros
+        .record_delay
+        .connect_toggled(move |_| edit_meta(&s));
+    let s = state.clone();
+    state
+        .macros
+        .use_default_delay
+        .connect_toggled(move |_| edit_meta(&s));
+
+    // Operações sobre o evento selecionado na lista.
+    let edit_selected = |s: &UiState, f: fn(&mut Vec<crate::macros::Event>, usize)| {
+        let idx = *s.selected_macro.borrow();
+        let Some(mut all) = s.local_macros.borrow().clone() else {
+            return;
+        };
+        let mut eventos = crate::macros::decode(&all[idx]);
+        if eventos.is_empty() {
+            return;
+        }
+        let at = s.selected_event.borrow().to_owned().unwrap_or(0).min(eventos.len() - 1);
+        f(&mut eventos, at);
+        if let Some(slot) = crate::macros::encode(&eventos) {
+            all[idx] = slot;
+            *s.local_macros.borrow_mut() = Some(all);
+            refresh_macro_view(s);
+        } else {
+            s.dashboard.status.set_label("Macro excedeu 200 bytes.");
+        }
+    };
+
+    let s = state.clone();
+    state.macros.up.connect_clicked(move |_| edit_selected(&s, |v, i| {
+        if i > 0 {
+            v.swap(i, i - 1);
+        }
+    }));
+    let s = state.clone();
+    state.macros.down.connect_clicked(move |_| edit_selected(&s, |v, i| {
+        if i + 1 < v.len() {
+            v.swap(i, i + 1);
+        }
+    }));
+    let s = state.clone();
+    state.macros.duplicate.connect_clicked(move |_| edit_selected(&s, |v, i| {
+        if let Some(e) = v.get(i).copied() {
+            v.insert(i + 1, e);
+        }
+    }));
+    let s = state.clone();
+    state.macros.insert_delay.connect_clicked(move |_| {
+        let idx = *s.selected_macro.borrow();
+        let delay = s.macros.default_delay.value() as u32;
+        let Some(mut all) = s.local_macros.borrow().clone() else {
+            return;
+        };
+        let mut eventos = crate::macros::decode(&all[idx]);
+        let at = s.selected_event.borrow().to_owned().unwrap_or(eventos.len());
+        eventos.insert(at.min(eventos.len()), crate::macros::Event::Delay(delay));
+        if let Some(slot) = crate::macros::encode(&eventos) {
+            all[idx] = slot;
+            *s.local_macros.borrow_mut() = Some(all);
+            refresh_macro_view(&s);
+        }
+    });
+    let s = state.clone();
+    state.macros.copy.connect_clicked(move |_| {
+        let idx = *s.selected_macro.borrow();
+        let Some(all) = s.local_macros.borrow().clone() else {
+            return;
+        };
+        let eventos = crate::macros::decode(&all[idx]);
+        let at = s.selected_event.borrow().to_owned().unwrap_or(0);
+        *s.macro_clipboard.borrow_mut() = eventos.get(at).copied();
+    });
+    let s = state.clone();
+    state.macros.paste.connect_clicked(move |_| {
+        let Some(ev) = *s.macro_clipboard.borrow() else {
+            return;
+        };
+        let idx = *s.selected_macro.borrow();
+        let Some(mut all) = s.local_macros.borrow().clone() else {
+            return;
+        };
+        let mut eventos = crate::macros::decode(&all[idx]);
+        let at = s.selected_event.borrow().to_owned().unwrap_or(eventos.len());
+        eventos.insert(at.min(eventos.len()), ev);
+        if let Some(slot) = crate::macros::encode(&eventos) {
+            all[idx] = slot;
+            *s.local_macros.borrow_mut() = Some(all);
+            refresh_macro_view(&s);
+        }
+    });
+
+    let s = state.clone();
+    state.macros.clear.connect_clicked(move |_| {
+        let idx = *s.selected_macro.borrow();
+        let Some(mut all) = s.local_macros.borrow().clone() else {
+            return;
+        };
+        all[idx] = [0u8; crate::macros::SLOT_LEN];
+        *s.selected_event.borrow_mut() = None;
+        *s.local_macros.borrow_mut() = Some(all);
+        refresh_macro_view(&s);
+    });
+    let s = state.clone();
+    state.macros.cut.connect_clicked(move |_| {
+        let idx = *s.selected_macro.borrow();
+        let Some(mut all) = s.local_macros.borrow().clone() else {
+            return;
+        };
+        let mut eventos = crate::macros::decode(&all[idx]);
+        let at = s.selected_event.borrow().to_owned().unwrap_or(0);
+        if at >= eventos.len() {
+            return;
+        }
+        *s.macro_clipboard.borrow_mut() = Some(eventos[at]);
+        eventos.remove(at);
+        *s.selected_event.borrow_mut() = Some(at.saturating_sub(1));
+        if let Some(slot) = crate::macros::encode(&eventos) {
+            all[idx] = slot;
+            *s.local_macros.borrow_mut() = Some(all);
+            refresh_macro_view(&s);
+        }
+    });
+    let s = state.clone();
+    state.macros.edit_sel.connect_clicked(move |_| {
+        let kind = s.macros.add_kind.active_id().unwrap_or_default();
+        let value = s.macros.code.value() as u32;
+        let ev = match kind.as_str() {
+            "mouse_down" => crate::macros::Event::MouseDown(value as u8),
+            "mouse_up" => crate::macros::Event::MouseUp(value as u8),
+            "key_down" => crate::macros::Event::KeyDown(value as u8),
+            "key_up" => crate::macros::Event::KeyUp(value as u8),
+            "delay" => crate::macros::Event::Delay(value),
+            _ => return,
+        };
+        let idx = *s.selected_macro.borrow();
+        let Some(mut all) = s.local_macros.borrow().clone() else {
+            return;
+        };
+        let mut eventos = crate::macros::decode(&all[idx]);
+        let at = s.selected_event.borrow().to_owned().unwrap_or(0);
+        if at >= eventos.len() {
+            return;
+        }
+        eventos[at] = ev;
+        if let Some(slot) = crate::macros::encode(&eventos) {
+            all[idx] = slot;
+            *s.local_macros.borrow_mut() = Some(all);
+            refresh_macro_view(&s);
+        }
+    });
+
+    let s = state.clone();
+    state.macros.save.connect_clicked(move |_| {
+        let nome = s.macros.library_name.text().to_string();
+        let (Some(slots), Some(metas)) =
+            (s.local_macros.borrow().clone(), s.macro_meta.borrow().clone())
+        else {
+            return;
+        };
+        match persistence::save_macros(&nome, &slots, &metas) {
+            Ok(p) => s.dashboard.status.set_label(&format!("Biblioteca salva: {}", p.display())),
+            Err(e) => s.dashboard.status.set_label(&e.to_string()),
+        }
+    });
+    let s = state.clone();
+    state.macros.load.connect_clicked(move |_| {
+        let nome = s.macros.library_name.text().to_string();
+        match persistence::load_macros(&nome) {
+            Ok((slots, metas)) => {
+                *s.local_macros.borrow_mut() = Some(slots.clone());
+                *s.macro_slots.borrow_mut() = Some(slots);
+                *s.macro_meta.borrow_mut() = Some(metas);
+                refresh_macro_view(&s);
+                s.dashboard.status.set_label("Biblioteca de macros carregada (não enviada ao mouse).");
+            }
+            Err(e) => s.dashboard.status.set_label(&e.to_string()),
         }
     });
 
@@ -1245,29 +1578,119 @@ fn build_profiles_page() -> (Box, ProfilesView) {
     )
 }
 
+/// Mapeia um keyval GDK para o usage HID gravado na macro.
+fn key_usage(key: gtk::gdk::Key) -> Option<u8> {
+    let c = key.to_unicode()?;
+    let lower = c.to_ascii_lowercase();
+    if lower.is_ascii_lowercase() {
+        return Some(0x04 + (lower as u8 - b'a'));
+    }
+    if c.is_ascii_digit() {
+        return Some(if c == '0' {
+            0x27
+        } else {
+            0x1e + (c as u8 - b'1')
+        });
+    }
+    match c {
+        '\r' | '\n' => Some(0x28),
+        ' ' => Some(0x2c),
+        '\t' => Some(0x2b),
+        _ => None,
+    }
+}
+
+/// Grava um evento de teclado na macro selecionada enquanto `record` estiver ativo.
+fn record_key(state: &UiState, key: gtk::gdk::Key, down: bool) {
+    if !*state.recording.borrow() {
+        return;
+    }
+    let Some(usage) = key_usage(key) else {
+        return;
+    };
+    let agora = std::time::Instant::now();
+    let mut delay_ms = None;
+    if let Some(anterior) = *state.last_key_time.borrow() {
+        let passado = agora.duration_since(anterior).as_millis() as u32;
+        if passado >= 10 {
+            let meta = state
+                .macro_meta
+                .borrow()
+                .as_ref()
+                .and_then(|v| v.get(*state.selected_macro.borrow()))
+                .cloned()
+                .unwrap_or_default();
+            if meta.record_delay {
+                delay_ms = Some(if meta.use_default_delay {
+                    meta.default_delay
+                } else {
+                    (passado / 10) * 10
+                });
+            }
+        }
+    }
+    *state.last_key_time.borrow_mut() = Some(agora);
+
+    let idx = *state.selected_macro.borrow();
+    let Some(mut all) = state.local_macros.borrow().clone() else {
+        return;
+    };
+    let mut eventos = crate::macros::decode(&all[idx]);
+    if let Some(ms) = delay_ms {
+        eventos.push(crate::macros::Event::Delay(ms));
+    }
+    eventos.push(if down {
+        crate::macros::Event::KeyDown(usage)
+    } else {
+        crate::macros::Event::KeyUp(usage)
+    });
+    if let Some(slot) = crate::macros::encode(&eventos) {
+        all[idx] = slot;
+        *state.local_macros.borrow_mut() = Some(all);
+        refresh_macro_view(state);
+    }
+}
+
 fn refresh_macro_view(state: &UiState) {
     let idx = *state.selected_macro.borrow();
     let slots = state.local_macros.borrow();
     let Some(all) = slots.as_ref() else {
-        state.macros.events.set_label("Macros não lidas.");
         return;
     };
     let eventos = crate::macros::decode(&all[idx]);
+    while let Some(child) = state.macros.events.first_child() {
+        state.macros.events.remove(&child);
+    }
     if eventos.is_empty() {
-        state
-            .macros
-            .events
-            .set_label(&format!("Macro {} — vazia", idx + 1));
+        let row = gtk::ListBoxRow::new();
+        row.set_widget_name("none");
+        row.set_child(Some(&text(&format!("Macro {} — vazia", idx + 1), "m808-subtitle")));
+        state.macros.events.append(&row);
     } else {
-        let linhas: Vec<String> = eventos
-            .iter()
-            .enumerate()
-            .map(|(i, e)| format!("{}. {}", i + 1, crate::macros::event_label(*e)))
-            .collect();
-        state
-            .macros
-            .events
-            .set_label(&format!("Macro {}\n{}", idx + 1, linhas.join("\n")));
+        for (i, ev) in eventos.iter().enumerate() {
+            let row = gtk::ListBoxRow::new();
+            row.set_widget_name(&i.to_string());
+            row.set_child(Some(&text(
+                &format!("{}. {}", i + 1, crate::macros::event_label(*ev)),
+                "",
+            )));
+            state.macros.events.append(&row);
+        }
+    }
+    if let Some(metas) = state.macro_meta.borrow().as_ref() {
+        if let Some(m) = metas.get(idx) {
+            state.macros.name.set_text(&m.name);
+            let mode_id = match m.mode {
+                crate::macros::MacroMode::Loop => "loop",
+                crate::macros::MacroMode::WhileHeld => "held",
+                crate::macros::MacroMode::Toggle => "toggle",
+            };
+            state.macros.mode.set_active_id(Some(mode_id));
+            state.macros.loops.set_value(m.loops as f64);
+            state.macros.default_delay.set_value(m.default_delay as f64);
+            state.macros.record_delay.set_active(m.record_delay);
+            state.macros.use_default_delay.set_active(m.use_default_delay);
+        }
     }
     let mudou = match (&*state.macro_slots.borrow(), &*slots) {
         (Some(a), Some(b)) => a != b,
@@ -1277,12 +1700,17 @@ fn refresh_macro_view(state: &UiState) {
 }
 
 fn build_macros_page() -> (Box, MacrosView) {
+    use crate::macros::MacroMode;
+
     let page = Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(16)
         .css_classes(["m808-page"])
         .build();
-    let (frame, inner) = card("Macros", Some("15 slots onboard · eventos de 3 bytes"));
+    let (frame, inner) = card(
+        "Macros",
+        Some("15 slots onboard · nome, modo, loops e eventos"),
+    );
 
     let list = ListBox::new();
     for i in 0..crate::macros::SLOTS {
@@ -1293,7 +1721,25 @@ fn build_macros_page() -> (Box, MacrosView) {
     }
     inner.append(&list);
 
-    let events = text("Macros não lidas.", "m808-subtitle");
+    let meta_row = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
+    let name = Entry::new();
+    name.set_placeholder_text(Some("nome da macro"));
+    meta_row.append(&name);
+
+    let mode = ComboBoxText::new();
+    for (id, label) in [("loop", "Executar N vezes"), ("held", "Enquanto segurado"), ("toggle", "Alternar")] {
+        mode.append(Some(id), label);
+    }
+    mode.set_active(Some(0));
+    meta_row.append(&mode);
+
+    let loops = SpinButton::with_range(1.0, 255.0, 1.0);
+    loops.set_digits(0);
+    meta_row.append(&loops);
+    inner.append(&meta_row);
+    inner.append(&text("Loops (1–255) vale só para 'Executar N vezes'.", "m808-subtitle"));
+
+    let events = ListBox::new();
     inner.append(&events);
 
     let add_row = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
@@ -1312,16 +1758,62 @@ fn build_macros_page() -> (Box, MacrosView) {
     let code = SpinButton::with_range(0.0, 65535.0, 1.0);
     code.set_digits(0);
     add_row.append(&code);
-
     let add = Button::with_label("Adicionar");
-    let remove = Button::with_label("Remover último");
+    let remove = Button::with_label("Excluir selecionado");
+    add_row.append(&add);
+    add_row.append(&remove);
+    inner.append(&add_row);
+
+    let edit_row = Box::builder().orientation(Orientation::Horizontal).spacing(8).build();
+    let up = Button::with_label("↑");
+    let down = Button::with_label("↓");
+    let duplicate = Button::with_label("Duplicar");
+    let insert_delay = Button::with_label("Inserir delay");
+    let copy = Button::with_label("Copiar");
+    let cut = Button::with_label("Recortar");
+    let paste = Button::with_label("Colar");
+    let edit_sel = Button::with_label("Editar selecionado");
+    let clear = Button::with_label("Limpar slot");
+    let record = ToggleButton::with_label("Gravar (foco na janela)");
+    for b in [&up, &down, &duplicate, &insert_delay, &copy, &cut, &paste, &edit_sel, &clear] {
+        edit_row.append(b);
+    }
+    edit_row.append(&record);
+    inner.append(&edit_row);
+
+    let opts = Box::builder().orientation(Orientation::Horizontal).spacing(12).build();
+    let default_delay = SpinButton::with_range(1.0, 65535.0, 1.0);
+    default_delay.set_digits(0);
+    default_delay.set_value(10.0);
+    let record_delay = CheckButton::with_label("Gravar delays");
+    record_delay.set_active(true);
+    let use_default_delay = CheckButton::with_label("Usar delay padrão");
+    use_default_delay.set_active(true);
+    opts.append(&text("Delay padrão (ms):", "m808-subtitle"));
+    opts.append(&default_delay);
+    opts.append(&record_delay);
+    opts.append(&use_default_delay);
+    inner.append(&opts);
+
+    let lib_row = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
+    let library_name = Entry::new();
+    library_name.set_placeholder_text(Some("nome-da-biblioteca"));
+    let save = Button::with_label("Salvar local");
+    let load = Button::with_label("Carregar local");
     let apply = Button::with_label("Aplicar macro");
     apply.add_css_class("m808-primary");
     apply.set_sensitive(false);
-    add_row.append(&add);
-    add_row.append(&remove);
-    add_row.append(&apply);
-    inner.append(&add_row);
+    lib_row.append(&library_name);
+    lib_row.append(&save);
+    lib_row.append(&load);
+    lib_row.append(&apply);
+    inner.append(&lib_row);
+
+    inner.append(&text(
+        "No Wayland não há hook global de teclado: a gravação ao vivo captura teclas apenas com a janela em foco.",
+        "m808-subtitle",
+    ));
+    let _ = MacroMode::Loop; // documenta o modo padrão no construtor
 
     page.append(&frame);
     (
@@ -1333,7 +1825,26 @@ fn build_macros_page() -> (Box, MacrosView) {
             code,
             add,
             remove,
+            up,
+            down,
+            duplicate,
+            insert_delay,
+            copy,
+            cut,
+            paste,
+            edit_sel,
+            clear,
             apply,
+            name,
+            mode,
+            loops,
+            default_delay,
+            record_delay,
+            use_default_delay,
+            library_name,
+            save,
+            load,
+            record,
         },
     )
 }
@@ -1375,10 +1886,36 @@ fn build_buttons_page() -> (Box, ButtonsView) {
         combos.push(combo);
         current.push(hint);
     }
+    let macro_row = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
+    macro_row.append(&text("Macro atribuída:", "m808-subtitle"));
+    let macro_slot = ComboBoxText::new();
+    for i in 0..crate::macros::SLOTS {
+        macro_slot.append(Some(&i.to_string()), &format!("Macro {}", i + 1));
+    }
+    macro_slot.set_active(Some(0));
+    macro_row.append(&macro_slot);
+    let macro_mode = ComboBoxText::new();
+    for (id, label) in [("loop", "N vezes"), ("held", "Enquanto segurado"), ("toggle", "Alternar")] {
+        macro_mode.append(Some(id), label);
+    }
+    macro_mode.set_active(Some(0));
+    macro_row.append(&macro_mode);
+    let macro_loops = SpinButton::with_range(1.0, 255.0, 1.0);
+    macro_loops.set_digits(0);
+    macro_row.append(&macro_loops);
+    macro_row.append(&text("(loops só valem para 'N vezes')", "m808-muted"));
+    inner.append(&macro_row);
+
     page.append(&frame);
     (
         page,
-        ButtonsView { combos, current },
+        ButtonsView {
+            combos,
+            current,
+            macro_slot,
+            macro_mode,
+            macro_loops,
+        },
     )
 }
 

@@ -119,24 +119,30 @@ pub fn category_indices(cat: Category) -> Vec<usize> {
         .collect()
 }
 
-/// Slots lidos do M808. O slot 3 não tem código reconhecido.
+/// Endereços relativos à base do perfil, extraídos do `RDCfg.exe` para o
+/// M808-RGB (`models_data.rs` do Dragonize): 8 botões + roda up/down.
+/// A roda NÃO fica logo após os 8 botões — por isso ler 11 blocos contíguos
+/// estava errado.
+pub static SLOT_OFFSETS: [u16; 10] = [
+    0x42, 0x46, 0x4a, 0x4e, 0x52, 0x56, 0x5a, 0x5e, 0x9a, 0x9e,
+];
+
 pub static SLOT_LABELS: &[&str] = &[
     "Botão 1 (esquerdo)",
     "Botão 2 (direito)",
     "Botão 3 (código desconhecido)",
-    "Botão 4 (avançar)",
-    "Botão 5 (voltar)",
-    "Botão 6 (DPI+)",
-    "Botão 7 (DPI-)",
-    "Botão 8 (luz)",
-    "Botão 9 (perfil)",
-    "Botão 10 (vago)",
-    "Botão 11 (vago)",
+    "Botão 4",
+    "Botão 5",
+    "Botão 6",
+    "Botão 7",
+    "Botão 8",
+    "Scroll up",
+    "Scroll down",
 ];
 
 pub fn slot_is_editable(i: usize, bytes: [u8; 4]) -> bool {
-    // Slot 3 desconhecido; 10 e 11 podem não existir fisicamente.
-    i != 2 && i < 9 && index_of(bytes).is_some()
+    // Slot 3 tem código não reconhecido no nosso exemplar.
+    i != 2 && i < SLOT_OFFSETS.len() && index_of(bytes).is_some()
 }
 
 #[cfg(test)]
@@ -179,6 +185,9 @@ mod tests {
     fn slot_3_nao_editavel() {
         assert!(!slot_is_editable(2, [0x01, 4, 4, 2]));
         assert!(slot_is_editable(0, [0x81, 0, 0, 0]));
-        assert!(!slot_is_editable(9, [0, 0, 0, 0]));
+        // A roda tem endereço próprio e é editável mesmo com código 0.
+        assert!(slot_is_editable(9, [0, 0, 0, 0]));
+        assert_eq!(SLOT_OFFSETS[8], 0x9a);
+        assert_eq!(SLOT_OFFSETS[9], 0x9e);
     }
 }

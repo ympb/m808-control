@@ -67,6 +67,10 @@ fn parse_dpi_table() -> impl Iterator<Item = (u32, u8, u8)> {
     })
 }
 
+/// Teto da configuração do M808-RGB: sensor `0xcff`, faixa de índice `1..=92`
+/// extraída do `RDCfg.exe` (`models_data.rs` do Dragonize, bcd 0x0100–0x01ff).
+pub const M808_MAX_DPI: u32 = 12200;
+
 /// Converte CPI para o par de registradores conhecido. Retorna None se o valor
 /// não estiver na tabela validada — nunca inventa um código.
 pub fn dpi_encode(cpi: u32) -> Option<(u8, u8)> {
@@ -87,12 +91,18 @@ pub fn all_dpi_values() -> Vec<u32> {
 }
 
 pub fn validate_dpi(cpi: u32) -> Result<(), M808Error> {
+    if cpi > M808_MAX_DPI {
+        return Err(M808Error::Validation(format!(
+            "DPI {} excede o máximo do M808 ({} CPI)",
+            cpi, M808_MAX_DPI
+        )));
+    }
     if dpi_encode(cpi).is_some() {
         Ok(())
     } else {
         Err(M808Error::Validation(format!(
-            "DPI {} não está na tabela validada (200–12400)",
-            cpi
+            "DPI {} não está na tabela validada (200–{})",
+            cpi, M808_MAX_DPI
         )))
     }
 }
@@ -181,6 +191,8 @@ mod tests {
         assert!(validate_dpi(1234).is_err());
         assert!(validate_dpi(0).is_err());
         assert!(validate_dpi(12500).is_err());
+        assert!(validate_dpi(12200).is_ok());
+        assert!(validate_dpi(12400).is_err()); // fora da faixa do M808
         assert!(validate_dpi(1000).is_ok());
     }
 

@@ -10,8 +10,8 @@ use crate::device::DeviceManager;
 use crate::error::M808Error;
 use crate::persistence;
 use crate::protocol::{
-    commit_packet, session_packet, write_packet, ACTIVE_PROFILE, BUTTON_OFFSET, DPI_OFFSET,
-    LED_BASE, POLLING, PROFILE_BASE, SIZE_2,
+    commit_packet, session_packet, write_packet, ACTIVE_PROFILE, DPI_OFFSET, LED_BASE, POLLING,
+    PROFILE_BASE, SIZE_2,
 };
 use crate::queue::{CommandQueue, Outcome, OutcomeStatus, QueuedCommand};
 use crate::state::DeviceConfig;
@@ -128,7 +128,7 @@ impl ApplyPlan {
             changes.push(Change {
                 kind: ChangeKind::Button(i),
                 label: format!("botão {} = {:02x}", i + 1, b[0]),
-                addr: base + BUTTON_OFFSET + 4 * i as u16,
+                addr: base + crate::buttons::SLOT_OFFSETS[i],
                 data: b.to_vec(),
             });
         }
@@ -608,7 +608,17 @@ mod tests {
             reply(PROFILE_BASE[2] + DPI_OFFSET, &dpi),
             reply(POLLING + 4, &[1]),
             reply(LED_BASE + 16, &light),
-            reply(PROFILE_BASE[2] + BUTTON_OFFSET, &buttons),
+            // 10 botões nos endereços do modelo (8 + roda)
+            reply(PROFILE_BASE[2] + 0x42, &buttons),
+            reply(PROFILE_BASE[2] + 0x46, &[0; 4]),
+            reply(PROFILE_BASE[2] + 0x4a, &[0; 4]),
+            reply(PROFILE_BASE[2] + 0x4e, &[0; 4]),
+            reply(PROFILE_BASE[2] + 0x52, &[0; 4]),
+            reply(PROFILE_BASE[2] + 0x56, &[0; 4]),
+            reply(PROFILE_BASE[2] + 0x5a, &[0; 4]),
+            reply(PROFILE_BASE[2] + 0x5e, &[0; 4]),
+            reply(PROFILE_BASE[2] + 0x9a, &[0; 4]),
+            reply(PROFILE_BASE[2] + 0x9e, &[0; 4]),
         ]);
         let report = apply_active_profile(&mut t, 2, 0).unwrap();
         assert!(report.confirmed);
@@ -678,7 +688,16 @@ mod tests {
             reply(0x44, &dpi),
             reply(POLLING, &[2]),
             reply(LED_BASE, &light),
-            reply(0x82, &buttons),
+            reply(PROFILE_BASE[0] + 0x42, &buttons),
+            reply(PROFILE_BASE[0] + 0x46, &[0; 4]),
+            reply(PROFILE_BASE[0] + 0x4a, &[0; 4]),
+            reply(PROFILE_BASE[0] + 0x4e, &[0; 4]),
+            reply(PROFILE_BASE[0] + 0x52, &[0; 4]),
+            reply(PROFILE_BASE[0] + 0x56, &[0; 4]),
+            reply(PROFILE_BASE[0] + 0x5a, &[0; 4]),
+            reply(PROFILE_BASE[0] + 0x5e, &[0; 4]),
+            reply(PROFILE_BASE[0] + 0x9a, &[0; 4]),
+            reply(PROFILE_BASE[0] + 0x9e, &[0; 4]),
         ]);
         let report = apply_plan(&mut t, &plan, &current, &desired, true, false, 0).unwrap();
         assert!(report.outcomes.iter().all(|o| o.status == OutcomeStatus::Sent));
