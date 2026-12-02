@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5 — 2026-12-02
+
+- Gravação de macro usa controller de teclado na fase **Capture** e intercepta as teclas enquanto Record está ativo — antes, o campo de texto as consumia e a macro ficava vazia.
+- Ao ativar Record, o foco vai para a lista de eventos; ao gravar, as teclas não são digitadas no campo de nome.
+- Aplicar macro vazia agora é bloqueado com aviso.
+- Binário ganhou `--dump-config` e `--dump-macros` (somente leitura) para conferir o que está gravado no mouse.
+
 ## 0.1.4 — 2026-12-02
 
 - Eventos de macro mostram **nomes reais de tecla** (Espaço, Enter, A, F1, setas etc.) em vez de `tecla-0x2c`.

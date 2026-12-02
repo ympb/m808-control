@@ -304,9 +304,14 @@ fn build_ui(app: &Application) {
     // Gravação de macro: captura de teclado somente com a janela em foco
     // (Wayland não oferece hook global, mesma limitação do Dragonize).
     let controller = gtk::EventControllerKey::new();
+    // Fase Capture: recebe a tecla antes de Entry/SpinButton a consumirem.
+    controller.set_propagation_phase(gtk::PropagationPhase::Capture);
     let s = state.clone();
     controller.connect_key_pressed(move |_, key, _, _| {
-        record_key(&s, key, true);
+        if *s.recording.borrow() {
+            record_key(&s, key, true);
+            return gtk::glib::Propagation::Stop;
+        }
         gtk::glib::Propagation::Proceed
     });
     let s = state.clone();
@@ -954,8 +959,10 @@ fn wire_editing(state: &UiState) {
         *s.recording.borrow_mut() = ativo;
         *s.last_key_time.borrow_mut() = None;
         if ativo {
+            s.macros.events.set_can_focus(true);
+            s.macros.events.grab_focus();
             s.dashboard.status.set_label(
-                "Gravando: teclas são capturadas apenas enquanto esta janela estiver em foco.",
+                "Gravando: as teclas vão para a macro (não para o campo de texto).",
             );
         }
     });
@@ -1196,6 +1203,13 @@ fn wire_editing(state: &UiState) {
             .filter(|&i| before[i] != after[i])
             .collect();
         if mudou.is_empty() {
+            s.preview.set_label("Nenhuma macro alterada. Grave teclas com Record primeiro.");
+            return;
+        }
+        if mudou.iter().all(|&i| crate::macros::decode(&after[i]).is_empty()) {
+            s.dashboard
+                .status
+                .set_label("Macro vazia: grave eventos com Record antes de aplicar.");
             return;
         }
         let detalhes: Vec<String> = mudou
