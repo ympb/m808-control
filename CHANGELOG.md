@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 — 2026-12-01
+
+- Macro Manager refeito no formato do software original: coluna **Assign Macro** (nomes, + Nova / - Excluir) e coluna **Key Combination** (eventos), com **Record / Stop / Save**, repeat, delay automático e botões de mover/editar/excluir.
+- Corrigidos empréstimos `RefCell` que faziam a GUI abortar ao atualizar os campos da macro.
+
 ## 0.1.2 — 2026-12-01
 
 - DPI: teto corrigido para **12200 CPI** (faixa oficial do M808-RGB, sensor `0xcff`).

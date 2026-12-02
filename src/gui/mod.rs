@@ -67,6 +67,8 @@ struct MacrosView {
     add_kind: ComboBoxText,
     code: SpinButton,
     add: Button,
+    new_macro: Button,
+    stop: Button,
     remove: Button,
     up: Button,
     down: Button,
@@ -810,7 +812,8 @@ fn wire_editing(state: &UiState) {
     let s = state.clone();
     state.profiles.save.connect_clicked(move |_| {
         let nome = s.profiles.name.text().to_string();
-        let Some(perfis) = s.profiles_data.borrow().clone() else {
+        let copia_lida = { s.profiles_data.borrow().clone() };
+        let Some(perfis) = copia_lida else {
             return;
         };
         let cfg = crate::state::DeviceConfig {
@@ -866,7 +869,8 @@ fn wire_editing(state: &UiState) {
     let s = state.clone();
     state.macros.add.connect_clicked(move |_| {
         let idx = *s.selected_macro.borrow();
-        let Some(mut all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
             return;
         };
         let mut eventos = crate::macros::decode(&all[idx]);
@@ -893,7 +897,8 @@ fn wire_editing(state: &UiState) {
     let s = state.clone();
     state.macros.remove.connect_clicked(move |_| {
         let idx = *s.selected_macro.borrow();
-        let Some(mut all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
             return;
         };
         let mut eventos = crate::macros::decode(&all[idx]);
@@ -914,6 +919,36 @@ fn wire_editing(state: &UiState) {
     });
 
     let s = state.clone();
+    state.macros.stop.connect_clicked(move |_| {
+        s.macros.record.set_active(false);
+        *s.recording.borrow_mut() = false;
+        *s.last_key_time.borrow_mut() = None;
+        s.dashboard.status.set_label("Gravação parada.");
+    });
+    let s = state.clone();
+    state.macros.new_macro.connect_clicked(move |_| {
+        let idx = *s.selected_macro.borrow();
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
+            return;
+        };
+        all[idx] = [0u8; crate::macros::SLOT_LEN];
+        *s.local_macros.borrow_mut() = Some(all);
+        *s.selected_event.borrow_mut() = None;
+        let copia_metas = { s.macro_meta.borrow().clone() };
+        if let Some(mut metas) = copia_metas {
+            if let Some(m) = metas.get_mut(idx) {
+                *m = crate::macros::MacroMeta {
+                    name: format!("Macro {}", idx + 1),
+                    ..Default::default()
+                };
+            }
+            *s.macro_meta.borrow_mut() = Some(metas);
+        }
+        refresh_macro_view(&s);
+    });
+
+    let s = state.clone();
     state.macros.record.connect_toggled(move |btn| {
         let ativo = btn.is_active();
         *s.recording.borrow_mut() = ativo;
@@ -928,7 +963,8 @@ fn wire_editing(state: &UiState) {
     // Metadados da macro selecionada
     let edit_meta = |s: &UiState| {
         let idx = *s.selected_macro.borrow();
-        let Some(mut metas) = s.macro_meta.borrow().clone() else {
+        let copia_lida = { s.macro_meta.borrow().clone() };
+        let Some(mut metas) = copia_lida else {
             return;
         };
         if let Some(m) = metas.get_mut(idx) {
@@ -971,7 +1007,8 @@ fn wire_editing(state: &UiState) {
     // Operações sobre o evento selecionado na lista.
     let edit_selected = |s: &UiState, f: fn(&mut Vec<crate::macros::Event>, usize)| {
         let idx = *s.selected_macro.borrow();
-        let Some(mut all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
             return;
         };
         let mut eventos = crate::macros::decode(&all[idx]);
@@ -1011,7 +1048,8 @@ fn wire_editing(state: &UiState) {
     state.macros.insert_delay.connect_clicked(move |_| {
         let idx = *s.selected_macro.borrow();
         let delay = s.macros.default_delay.value() as u32;
-        let Some(mut all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
             return;
         };
         let mut eventos = crate::macros::decode(&all[idx]);
@@ -1026,7 +1064,8 @@ fn wire_editing(state: &UiState) {
     let s = state.clone();
     state.macros.copy.connect_clicked(move |_| {
         let idx = *s.selected_macro.borrow();
-        let Some(all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(all) = copia_lida else {
             return;
         };
         let eventos = crate::macros::decode(&all[idx]);
@@ -1039,7 +1078,8 @@ fn wire_editing(state: &UiState) {
             return;
         };
         let idx = *s.selected_macro.borrow();
-        let Some(mut all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
             return;
         };
         let mut eventos = crate::macros::decode(&all[idx]);
@@ -1055,7 +1095,8 @@ fn wire_editing(state: &UiState) {
     let s = state.clone();
     state.macros.clear.connect_clicked(move |_| {
         let idx = *s.selected_macro.borrow();
-        let Some(mut all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
             return;
         };
         all[idx] = [0u8; crate::macros::SLOT_LEN];
@@ -1066,7 +1107,8 @@ fn wire_editing(state: &UiState) {
     let s = state.clone();
     state.macros.cut.connect_clicked(move |_| {
         let idx = *s.selected_macro.borrow();
-        let Some(mut all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
             return;
         };
         let mut eventos = crate::macros::decode(&all[idx]);
@@ -1096,7 +1138,8 @@ fn wire_editing(state: &UiState) {
             _ => return,
         };
         let idx = *s.selected_macro.borrow();
-        let Some(mut all) = s.local_macros.borrow().clone() else {
+        let copia_lida = { s.local_macros.borrow().clone() };
+        let Some(mut all) = copia_lida else {
             return;
         };
         let mut eventos = crate::macros::decode(&all[idx]);
@@ -1114,10 +1157,11 @@ fn wire_editing(state: &UiState) {
 
     let s = state.clone();
     state.macros.save.connect_clicked(move |_| {
-        let nome = s.macros.library_name.text().to_string();
-        let (Some(slots), Some(metas)) =
+        let nome = s.macros.name.text().to_string();
+        let copias = {
             (s.local_macros.borrow().clone(), s.macro_meta.borrow().clone())
-        else {
+        };
+        let (Some(slots), Some(metas)) = copias else {
             return;
         };
         match persistence::save_macros(&nome, &slots, &metas) {
@@ -1142,9 +1186,10 @@ fn wire_editing(state: &UiState) {
 
     let s = state.clone();
     state.macros.apply.connect_clicked(move |_| {
-        let (Some(before), Some(after)) =
+        let copias = {
             (s.macro_slots.borrow().clone(), s.local_macros.borrow().clone())
-        else {
+        };
+        let (Some(before), Some(after)) = copias else {
             return;
         };
         let mudou: Vec<usize> = (0..crate::macros::SLOTS)
@@ -1484,7 +1529,8 @@ fn refresh_button_hints(state: &UiState) {
 }
 
 fn refresh_profiles_view(state: &UiState) {
-    let Some(lista) = state.profiles_data.borrow().clone() else {
+    let copia_lida = { state.profiles_data.borrow().clone() };
+    let Some(lista) = copia_lida else {
         state.profiles.detail.set_label("Perfis não lidos.");
         return;
     };
@@ -1632,7 +1678,8 @@ fn record_key(state: &UiState, key: gtk::gdk::Key, down: bool) {
     *state.last_key_time.borrow_mut() = Some(agora);
 
     let idx = *state.selected_macro.borrow();
-    let Some(mut all) = state.local_macros.borrow().clone() else {
+    let copia_lida = { state.local_macros.borrow().clone() };
+    let Some(mut all) = copia_lida else {
         return;
     };
     let mut eventos = crate::macros::decode(&all[idx]);
@@ -1653,8 +1700,9 @@ fn record_key(state: &UiState, key: gtk::gdk::Key, down: bool) {
 
 fn refresh_macro_view(state: &UiState) {
     let idx = *state.selected_macro.borrow();
-    let slots = state.local_macros.borrow();
-    let Some(all) = slots.as_ref() else {
+    // Copias owned: atualizar widgets dispara sinais que reentram nesta função.
+    let copia_slots = { state.local_macros.borrow().clone() };
+    let Some(all) = copia_slots.as_ref() else {
         return;
     };
     let eventos = crate::macros::decode(&all[idx]);
@@ -1677,7 +1725,8 @@ fn refresh_macro_view(state: &UiState) {
             state.macros.events.append(&row);
         }
     }
-    if let Some(metas) = state.macro_meta.borrow().as_ref() {
+    let copia_metas = { state.macro_meta.borrow().clone() };
+    if let Some(metas) = copia_metas.as_ref() {
         if let Some(m) = metas.get(idx) {
             state.macros.name.set_text(&m.name);
             let mode_id = match m.mode {
@@ -1692,7 +1741,8 @@ fn refresh_macro_view(state: &UiState) {
             state.macros.use_default_delay.set_active(m.use_default_delay);
         }
     }
-    let mudou = match (&*state.macro_slots.borrow(), &*slots) {
+    let copia_real = { state.macro_slots.borrow().clone() };
+    let mudou = match (copia_real.as_ref(), copia_slots.as_ref()) {
         (Some(a), Some(b)) => a != b,
         _ => false,
     };
@@ -1700,17 +1750,21 @@ fn refresh_macro_view(state: &UiState) {
 }
 
 fn build_macros_page() -> (Box, MacrosView) {
-    use crate::macros::MacroMode;
-
     let page = Box::builder()
         .orientation(Orientation::Vertical)
-        .spacing(16)
+        .spacing(12)
         .css_classes(["m808-page"])
         .build();
-    let (frame, inner) = card(
-        "Macros",
-        Some("15 slots onboard · nome, modo, loops e eventos"),
-    );
+    page.append(&text(
+        "Macro Manager — selecione uma macro à esquerda e edite os eventos à direita.",
+        "m808-subtitle",
+    ));
+
+    let main = Box::builder().orientation(Orientation::Horizontal).spacing(14).build();
+
+    // Coluna esquerda: "Assign Macro" (nomes), como no software original.
+    let (left_frame, left) = card("Assign Macro", Some("15 macros"));
+    left_frame.set_width_request(250);
 
     let list = ListBox::new();
     for i in 0..crate::macros::SLOTS {
@@ -1719,30 +1773,66 @@ fn build_macros_page() -> (Box, MacrosView) {
         row.set_child(Some(&text(&format!("Macro {}", i + 1), "")));
         list.append(&row);
     }
-    inner.append(&list);
+    left.append(&list);
 
-    let meta_row = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
+    let left_buttons = Box::builder().orientation(Orientation::Horizontal).spacing(8).build();
+    let new_macro = Button::with_label("+ Nova");
+    // O "-" reaproveita "Limpar slot" (apaga a macro selecionada).
+    let clear = Button::with_label("- Excluir");
+    left_buttons.append(&new_macro);
+    left_buttons.append(&clear);
+    left.append(&left_buttons);
+    main.append(&left_frame);
+
+    // Coluna direita: "Key Combination" + Record/Stop/Repeat/Delay.
+    let (right_frame, right) = card("Key Combination", None);
+    right.set_hexpand(true);
+
+    let top = Box::builder().orientation(Orientation::Horizontal).spacing(8).build();
     let name = Entry::new();
     name.set_placeholder_text(Some("nome da macro"));
-    meta_row.append(&name);
+    let record = ToggleButton::with_label("Record");
+    let stop = Button::with_label("Stop");
+    let save = Button::with_label("Save");
+    top.append(&name);
+    top.append(&record);
+    top.append(&stop);
+    top.append(&save);
+    right.append(&top);
 
+    let opts = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
+    let record_delay = CheckButton::with_label("Gravar delay automático");
+    record_delay.set_active(true);
+    let default_delay = SpinButton::with_range(1.0, 65535.0, 1.0);
+    default_delay.set_digits(0);
+    default_delay.set_value(10.0);
+    let use_default_delay = CheckButton::with_label("Delay fixo");
+    use_default_delay.set_active(true);
+    opts.append(&record_delay);
+    opts.append(&text("Delay (ms):", "m808-subtitle"));
+    opts.append(&default_delay);
+    opts.append(&use_default_delay);
+    right.append(&opts);
+
+    let repeat_row = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
     let mode = ComboBoxText::new();
-    for (id, label) in [("loop", "Executar N vezes"), ("held", "Enquanto segurado"), ("toggle", "Alternar")] {
+    for (id, label) in [("loop", "Repeat"), ("held", "Repeat until key release"), ("toggle", "Repeat until key press")] {
         mode.append(Some(id), label);
     }
     mode.set_active(Some(0));
-    meta_row.append(&mode);
-
     let loops = SpinButton::with_range(1.0, 255.0, 1.0);
     loops.set_digits(0);
-    meta_row.append(&loops);
-    inner.append(&meta_row);
-    inner.append(&text("Loops (1–255) vale só para 'Executar N vezes'.", "m808-subtitle"));
+    loops.set_value(1.0);
+    repeat_row.append(&text("Repeat:", "m808-subtitle"));
+    repeat_row.append(&loops);
+    repeat_row.append(&mode);
+    right.append(&repeat_row);
 
     let events = ListBox::new();
-    inner.append(&events);
+    events.set_vexpand(true);
+    right.append(&events);
 
-    let add_row = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
+    let insert_row = Box::builder().orientation(Orientation::Horizontal).spacing(8).build();
     let add_kind = ComboBoxText::new();
     for (id, label) in [
         ("mouse_down", "Mouse ↓"),
@@ -1754,68 +1844,48 @@ fn build_macros_page() -> (Box, MacrosView) {
         add_kind.append(Some(id), label);
     }
     add_kind.set_active(Some(0));
-    add_row.append(&add_kind);
     let code = SpinButton::with_range(0.0, 65535.0, 1.0);
     code.set_digits(0);
-    add_row.append(&code);
-    let add = Button::with_label("Adicionar");
-    let remove = Button::with_label("Excluir selecionado");
-    add_row.append(&add);
-    add_row.append(&remove);
-    inner.append(&add_row);
+    let add = Button::with_label("Inserir evento");
+    insert_row.append(&add_kind);
+    insert_row.append(&code);
+    insert_row.append(&add);
+    right.append(&insert_row);
 
-    let edit_row = Box::builder().orientation(Orientation::Horizontal).spacing(8).build();
-    let up = Button::with_label("↑");
-    let down = Button::with_label("↓");
+    let edit_row = Box::builder().orientation(Orientation::Horizontal).spacing(6).build();
+    let up = Button::with_label("↑ Mover");
+    let down = Button::with_label("↓ Mover");
     let duplicate = Button::with_label("Duplicar");
     let insert_delay = Button::with_label("Inserir delay");
+    let edit_sel = Button::with_label("Edit");
     let copy = Button::with_label("Copiar");
     let cut = Button::with_label("Recortar");
     let paste = Button::with_label("Colar");
-    let edit_sel = Button::with_label("Editar selecionado");
-    let clear = Button::with_label("Limpar slot");
-    let record = ToggleButton::with_label("Gravar (foco na janela)");
-    for b in [&up, &down, &duplicate, &insert_delay, &copy, &cut, &paste, &edit_sel, &clear] {
+    let remove = Button::with_label("Excluir");
+    for b in [&up, &down, &duplicate, &insert_delay, &edit_sel, &copy, &cut, &paste, &remove] {
         edit_row.append(b);
     }
-    edit_row.append(&record);
-    inner.append(&edit_row);
+    right.append(&edit_row);
 
-    let opts = Box::builder().orientation(Orientation::Horizontal).spacing(12).build();
-    let default_delay = SpinButton::with_range(1.0, 65535.0, 1.0);
-    default_delay.set_digits(0);
-    default_delay.set_value(10.0);
-    let record_delay = CheckButton::with_label("Gravar delays");
-    record_delay.set_active(true);
-    let use_default_delay = CheckButton::with_label("Usar delay padrão");
-    use_default_delay.set_active(true);
-    opts.append(&text("Delay padrão (ms):", "m808-subtitle"));
-    opts.append(&default_delay);
-    opts.append(&record_delay);
-    opts.append(&use_default_delay);
-    inner.append(&opts);
-
-    let lib_row = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
+    let bottom = Box::builder().orientation(Orientation::Horizontal).spacing(8).build();
     let library_name = Entry::new();
-    library_name.set_placeholder_text(Some("nome-da-biblioteca"));
-    let save = Button::with_label("Salvar local");
-    let load = Button::with_label("Carregar local");
-    let apply = Button::with_label("Aplicar macro");
+    library_name.set_placeholder_text(Some("biblioteca para carregar"));
+    let load = Button::with_label("Load");
+    let apply = Button::with_label("OK / Aplicar ao mouse");
     apply.add_css_class("m808-primary");
     apply.set_sensitive(false);
-    lib_row.append(&library_name);
-    lib_row.append(&save);
-    lib_row.append(&load);
-    lib_row.append(&apply);
-    inner.append(&lib_row);
+    bottom.append(&library_name);
+    bottom.append(&load);
+    bottom.append(&apply);
+    right.append(&bottom);
 
-    inner.append(&text(
-        "No Wayland não há hook global de teclado: a gravação ao vivo captura teclas apenas com a janela em foco.",
+    main.append(&right_frame);
+    page.append(&main);
+    page.append(&text(
+        "No Wayland a gravação captura teclas apenas com esta janela em foco (sem hook global).",
         "m808-subtitle",
     ));
-    let _ = MacroMode::Loop; // documenta o modo padrão no construtor
 
-    page.append(&frame);
     (
         page,
         MacrosView {
@@ -1824,6 +1894,8 @@ fn build_macros_page() -> (Box, MacrosView) {
             add_kind,
             code,
             add,
+            new_macro,
+            stop,
             remove,
             up,
             down,
