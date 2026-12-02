@@ -1,7 +1,9 @@
 //! Binário de entrada: GUI, capacidades e despejos somente leitura do mouse.
 
+use m808_control::apply::{apply_macros, apply_plan, ApplyPlan};
 use m808_control::device::DeviceManager;
-use m808_control::transport::HidrawTransport;
+use m808_control::macros::{self, Event, MacroMode};
+use m808_control::transport::{usb_reset, HidrawTransport};
 use m808_control::{capabilities, detection, PROJECT_NAME, VERSION};
 
 fn open() -> Result<DeviceManager<HidrawTransport>, String> {
@@ -43,6 +45,64 @@ fn main() {
                 std::process::exit(1);
             }
         },
+        Some("--test-macro") => {
+            // TESTE CONTROLADO: grava uma macro conhecida (A, espaço) no slot 1
+            // e a atribui ao botão 8 com Repeat=3. Exige confirmação do usuário.
+            print!("Isso vai GRAVAR no mouse: macro 1 = A, espaço (300ms) e botão 8 = macro 1x3. Continuar? [s/N] ");
+            use std::io::Write;
+            let _ = std::io::stdout().flush();
+            let mut resposta = String::new();
+            if std::io::stdin().read_line(&mut resposta).is_err()
+                || !resposta.trim().eq_ignore_ascii_case("s")
+            {
+                println!("Cancelado.");
+                return;
+            }
+            let resultado = (|| -> Result<(), String> {
+                let mut d = open()?;
+                let cfg = d.read_config().map_err(|e| e.to_string())?;
+                let slots = d.read_macros().map_err(|e| e.to_string())?;
+
+                let mut depois_macros = slots.clone();
+                depois_macros[0] = macros::encode(&[
+                    Event::KeyDown(0x04),
+                    Event::Delay(300),
+                    Event::KeyUp(0x04),
+                    Event::Delay(300),
+                    Event::KeyDown(0x2c),
+                    Event::Delay(300),
+                    Event::KeyUp(0x2c),
+                ])
+                .ok_or_else(|| "falha ao codificar macro".to_string())?;
+
+                let mut depois_cfg = cfg.clone();
+                depois_cfg.profiles[0].buttons[7] = macros::binding(0, MacroMode::Loop, 3);
+                let plano = ApplyPlan::from_diff(&cfg, &depois_cfg).map_err(|e| e.to_string())?;
+
+                let r1 = apply_macros(&mut d.transport, &slots, &depois_macros, true, true, 8)
+                    .map_err(|e| e.to_string())?;
+                println!("macro: {} (confirmada={})", r1.message, r1.confirmed);
+                let r2 = apply_plan(
+                    &mut d.transport,
+                    &plano,
+                    &cfg,
+                    &depois_cfg,
+                    true,
+                    true,
+                    8,
+                )
+                .map_err(|e| e.to_string())?;
+                println!("botão: {} (confirmado={})", r2.message, r2.confirmed);
+                let node = detection::usbfs_node().ok_or_else(|| "usbfs não encontrado".to_string())?;
+                usb_reset(&node).map_err(|e| e.to_string())?;
+                println!("USB reenumerado. Pressione o botão 8 com um editor de texto em foco.");
+                Ok(())
+            })();
+            if let Err(e) = resultado {
+                eprintln!("erro: {}", e);
+                std::process::exit(1);
+            }
+        }
         Some("--dump-macros") => match open().and_then(|mut d| d.read_macros().map_err(|e| e.to_string())) {
             Ok(slots) => {
                 for (i, slot) in slots.iter().enumerate() {
@@ -67,6 +127,7 @@ fn main() {
             println!("{} {}", PROJECT_NAME, VERSION);
             println!("Use --gui para abrir a interface.");
             println!("Leitura: --capabilities, --dump-config, --dump-macros");
+            println!("Teste: --test-macro (GRAVA no mouse, pede confirmação)");
             println!("Projeto independente, não afiliado à Redragon.");
         }
         Some(other) => {

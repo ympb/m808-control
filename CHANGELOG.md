@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 — 2026-12-02
+
+- **Corrigido o bug que deixava as macros vazias**: os chunks de 56 bytes da escrita `f3` eram todos enviados para o mesmo endereço; o último (zeros) apagava os eventos. Agora o endereço avança em `chunk.len()`.
+- Teste de regressão verifica os quatro endereços usados por um slot de 200 bytes.
+- Teste controlado `--test-macro` confirmou: macro gravada e relida com sucesso no hardware.
+
 ## 0.1.5 — 2026-12-02
 
 - Gravação de macro usa controller de teclado na fase **Capture** e intercepta as teclas enquanto Record está ativo — antes, o campo de texto as consumia e a macro ficava vazia.

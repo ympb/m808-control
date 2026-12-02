@@ -36,7 +36,7 @@ Corrigido em `buttons::SLOT_OFFSETS`, na leitura (`DeviceManager`) e na escrita 
 
 | Recurso do gerenciador original | Nossa GUI | Observação |
 |---|---|---|
-| 15 slots | ✅ | lidos de `0x478 + 200*slot`; GUI em duas colunas ("Assign Macro" + "Key Combination") como no original |
+| 15 slots | ✅ | lidos de `0x478 + 200*slot`; escrita em chunks de 56 bytes com endereço avançando (bug corrigido em 0.1.6) |
 | Novo / limpar slot | ✅ | botão "Limpar slot" |
 | Gravar / parar | ✅ | usa `EventControllerKey`; **só com a janela em foco** (Wayland não tem hook global — mesma limitação do Dragonize). Eventos aparecem com nome legível: `Espaço ↓`, `Enter ↑`, `A ↓` etc. |
 | Gravar delays | ✅ | opção "Gravar delays" |

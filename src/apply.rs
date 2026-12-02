@@ -282,13 +282,17 @@ pub fn apply_macros<T: Transport>(
             SIZE_2,
         ));
         for &i in &changed {
-            let addr = crate::macros::BASE + (crate::macros::SLOT_LEN * i) as u16;
+            // Cada chunk vai para um endereço diferente: se todos forem
+            // escritos no mesmo endereço, o último (geralmente zeros) apaga
+            // os eventos gravados no início do slot.
+            let mut addr = crate::macros::BASE + (crate::macros::SLOT_LEN * i) as u16;
             for chunk in after[i].chunks(56) {
                 queue.enqueue(QueuedCommand::set(
                     &format!("macro {} @0x{:04x}", i + 1, addr),
                     write_packet(addr, chunk)?,
                     if chunk.len() <= 8 { SIZE_2 } else { 64 },
                 ));
+                addr = addr.wrapping_add(chunk.len() as u16);
             }
         }
         queue.enqueue(QueuedCommand::set("commit macros", commit_packet(0x08), SIZE_2));
@@ -638,6 +642,38 @@ mod tests {
         assert!(report.dry_run);
         assert!(t.sent_packets().is_empty());
         assert_eq!(report.commit_mask, 0x08);
+    }
+
+    #[test]
+    fn chunks_de_macro_vão_para_endereços_diferentes() {
+        use crate::macros::{self, Event};
+        let before = vec![[0u8; macros::SLOT_LEN]; macros::SLOTS];
+        let mut after = before.clone();
+        after[0] = macros::encode(&[
+            Event::KeyDown(0x04),
+            Event::Delay(100),
+            Event::KeyUp(0x04),
+        ])
+        .unwrap();
+
+        let mut t = MockTransport::default();
+        let _ = apply_macros(&mut t, &before, &after, true, false, 0).unwrap();
+
+        let enderecos: Vec<u16> = t
+            .sent_packets()
+            .iter()
+            .filter(|p| p.len() > 4 && p[1] == 0xf3)
+            .map(|p| u16::from_le_bytes([p[2], p[3]]))
+            .collect();
+        assert_eq!(
+            enderecos,
+            vec![
+                macros::BASE,
+                macros::BASE + 56,
+                macros::BASE + 112,
+                macros::BASE + 168,
+            ]
+        );
     }
 
     #[test]
