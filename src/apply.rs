@@ -308,7 +308,8 @@ pub fn apply_macros<T: Transport>(
         verified: None,
         message: String::new(),
         commit_mask: 0x08,
-        needs_reconnect: false,
+        // O firmware adota macros novas após reenumeração, como o Dragonize faz.
+        needs_reconnect: true,
     };
     if !all_sent {
         report.message = "Falha ao enviar macros. Estado não confirmado.".into();

@@ -1237,6 +1237,33 @@ fn wire_editing(state: &UiState) {
                     });
                     if report.confirmed {
                         *s2.macro_slots.borrow_mut() = Some(after.clone());
+                    }
+                    if report.needs_reconnect
+                        && report
+                            .outcomes
+                            .iter()
+                            .all(|o| o.status == OutcomeStatus::Sent)
+                    {
+                        s2.dashboard
+                            .status
+                            .set_label("Reenumeração USB para o firmware adotar as macros…");
+                        match detection::usbfs_node()
+                            .ok_or_else(|| M808Error::NotFound)
+                            .and_then(|p| usb_reset(&p))
+                        {
+                            Ok(()) => {
+                                std::thread::sleep(std::time::Duration::from_millis(400));
+                                connect_clicked(&s2);
+                                s2.dashboard.status.set_label(
+                                    "Macros aplicadas; USB reenumerado. Atribua a macro a um botão na página Buttons.",
+                                );
+                            }
+                            Err(e) => s2.dashboard.status.set_label(&format!(
+                                "Macros enviadas, mas falhei ao reenumerar: {}",
+                                e
+                            )),
+                        }
+                    } else {
                         refresh_macro_view(&s2);
                     }
                 }
@@ -1626,24 +1653,7 @@ fn build_profiles_page() -> (Box, ProfilesView) {
 
 /// Mapeia um keyval GDK para o usage HID gravado na macro.
 fn key_usage(key: gtk::gdk::Key) -> Option<u8> {
-    let c = key.to_unicode()?;
-    let lower = c.to_ascii_lowercase();
-    if lower.is_ascii_lowercase() {
-        return Some(0x04 + (lower as u8 - b'a'));
-    }
-    if c.is_ascii_digit() {
-        return Some(if c == '0' {
-            0x27
-        } else {
-            0x1e + (c as u8 - b'1')
-        });
-    }
-    match c {
-        '\r' | '\n' => Some(0x28),
-        ' ' => Some(0x2c),
-        '\t' => Some(0x2b),
-        _ => None,
-    }
+    crate::macros::char_to_usage(key.to_unicode()?)
 }
 
 /// Grava um evento de teclado na macro selecionada enquanto `record` estiver ativo.

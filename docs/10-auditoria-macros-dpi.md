@@ -38,7 +38,7 @@ Corrigido em `buttons::SLOT_OFFSETS`, na leitura (`DeviceManager`) e na escrita 
 |---|---|---|
 | 15 slots | ✅ | lidos de `0x478 + 200*slot`; GUI em duas colunas ("Assign Macro" + "Key Combination") como no original |
 | Novo / limpar slot | ✅ | botão "Limpar slot" |
-| Gravar / parar | ✅ | usa `EventControllerKey`; **só com a janela em foco** (Wayland não tem hook global — mesma limitação do Dragonize) |
+| Gravar / parar | ✅ | usa `EventControllerKey`; **só com a janela em foco** (Wayland não tem hook global — mesma limitação do Dragonize). Eventos aparecem com nome legível: `Espaço ↓`, `Enter ↑`, `A ↓` etc. |
 | Gravar delays | ✅ | opção "Gravar delays" |
 | Delay padrão (ms) | ✅ | campo + uso na gravação/inserção |
 | Loop count 1–255 | ✅ | `91 SLOT LOOPS` |

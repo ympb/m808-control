@@ -146,10 +146,87 @@ pub fn encode(events: &[Event]) -> Option<[u8; SLOT_LEN]> {
     Some(slot)
 }
 
+/// Converte um caractere Unicode em usage HID (para gravação de teclas).
+pub fn char_to_usage(c: char) -> Option<u8> {
+    let lower = c.to_ascii_lowercase();
+    if lower.is_ascii_lowercase() {
+        return Some(0x04 + (lower as u8 - b'a'));
+    }
+    if c.is_ascii_digit() {
+        return Some(if c == '0' {
+            0x27
+        } else {
+            0x1e + (c as u8 - b'1')
+        });
+    }
+    match c {
+        '\r' | '\n' => Some(0x28),
+        ' ' => Some(0x2c),
+        '\t' => Some(0x2b),
+        '\u{0008}' => Some(0x2a),
+        _ => None,
+    }
+}
+
+/// Nome legível de um usage HID de teclado (o que o software original mostra).
+pub fn usage_name(c: u8) -> String {
+    if (0x04..=0x1d).contains(&c) {
+        return ((b'A' + (c - 0x04)) as char).to_string();
+    }
+    if (0x1e..=0x26).contains(&c) {
+        return ((b'1' + (c - 0x1e)) as char).to_string();
+    }
+    match c {
+        0x00 => "nenhum".into(),
+        0x27 => "0".into(),
+        0x28 => "Enter".into(),
+        0x29 => "Esc".into(),
+        0x2a => "Backspace".into(),
+        0x2b => "Tab".into(),
+        0x2c => "Espaço".into(),
+        0x2d => "-".into(),
+        0x2e => "=".into(),
+        0x2f => "[".into(),
+        0x30 => "]".into(),
+        0x31 => "\\".into(),
+        0x32 => "#".into(),
+        0x33 => ";".into(),
+        0x34 => "'".into(),
+        0x35 => "`".into(),
+        0x36 => ",".into(),
+        0x37 => ".".into(),
+        0x38 => "/".into(),
+        0x39 => "Caps Lock".into(),
+        0x3a..=0x45 => format!("F{}", c - 0x3a + 1),
+        0x46 => "Print Screen".into(),
+        0x47 => "Scroll Lock".into(),
+        0x48 => "Pause".into(),
+        0x49 => "Insert".into(),
+        0x4a => "Home".into(),
+        0x4b => "Page Up".into(),
+        0x4c => "Delete".into(),
+        0x4d => "End".into(),
+        0x4e => "Page Down".into(),
+        0x4f => "→".into(),
+        0x50 => "←".into(),
+        0x51 => "↓".into(),
+        0x52 => "↑".into(),
+        0xe0 => "Ctrl esq".into(),
+        0xe1 => "Shift esq".into(),
+        0xe2 => "Alt esq".into(),
+        0xe3 => "Win esq".into(),
+        0xe4 => "Ctrl dir".into(),
+        0xe5 => "Shift dir".into(),
+        0xe6 => "Alt dir".into(),
+        0xe7 => "Win dir".into(),
+        _ => format!("tecla-0x{:02x}", c),
+    }
+}
+
 pub fn event_label(ev: Event) -> String {
     match ev {
-        Event::KeyDown(c) => format!("Tecla 0x{:02x} ↓", c),
-        Event::KeyUp(c) => format!("Tecla 0x{:02x} ↑", c),
+        Event::KeyDown(c) => format!("{} ↓", usage_name(c)),
+        Event::KeyUp(c) => format!("{} ↑", usage_name(c)),
         Event::MouseDown(0x01) => "Mouse esquerdo ↓".to_string(),
         Event::MouseUp(0x01) => "Mouse esquerdo ↑".to_string(),
         Event::MouseDown(0x02) => "Mouse direito ↓".to_string(),
@@ -186,6 +263,27 @@ mod tests {
     #[test]
     fn slot_vazio_decodifica_vazio() {
         assert!(decode(&[0u8; SLOT_LEN]).is_empty());
+    }
+
+    #[test]
+    fn gravação_de_caracteres() {
+        assert_eq!(char_to_usage(' '), Some(0x2c)); // Espaço
+        assert_eq!(char_to_usage('a'), Some(0x04));
+        assert_eq!(char_to_usage('A'), Some(0x04));
+        assert_eq!(char_to_usage('1'), Some(0x1e));
+        assert_eq!(char_to_usage('\n'), Some(0x28)); // Enter
+        assert_eq!(char_to_usage('ç'), None);
+    }
+
+    #[test]
+    fn nomes_de_teclas() {
+        assert_eq!(usage_name(0x2c), "Espaço");
+        assert_eq!(usage_name(0x28), "Enter");
+        assert_eq!(usage_name(0x04), "A");
+        assert_eq!(usage_name(0x1e), "1");
+        assert_eq!(usage_name(0x3a), "F1");
+        assert_eq!(event_label(Event::KeyDown(0x2c)), "Espaço ↓");
+        assert_eq!(event_label(Event::Delay(100)), "Delay 100 ms");
     }
 
     #[test]

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — 2026-12-02
+
+- Eventos de macro mostram **nomes reais de tecla** (Espaço, Enter, A, F1, setas etc.) em vez de `tecla-0x2c`.
+- Gravação usa o mesmo conversor de caractere→usage HID, com teste para Espaço/Enter/letras/dígitos.
+- Escrita de macros agora faz **reenumeração USB** automática, como o `Dragonize`, para o firmware adotar os slots gravados.
+- Após aplicar, a GUI avisa que é preciso atribuir a macro a um botão na página Buttons.
+
 ## 0.1.3 — 2026-12-01
 
 - Macro Manager refeito no formato do software original: coluna **Assign Macro** (nomes, + Nova / - Excluir) e coluna **Key Combination** (eventos), com **Record / Stop / Save**, repeat, delay automático e botões de mover/editar/excluir.
