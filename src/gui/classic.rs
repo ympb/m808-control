@@ -7,13 +7,14 @@ use std::rc::Rc;
 use gtk4 as gtk;
 use gtk::gio::prelude::ApplicationExtManual;
 use gtk::prelude::*;
-use gtk::{Application, Box, Button, ContentFit, Fixed, Label, Picture, Popover, Scale, Stack, ToggleButton};
+use gtk::{Application, ApplicationWindow, Box, Button, ButtonsType, ContentFit, Fixed, Label, MessageDialog, MessageType, Picture, Popover, ResponseType, Scale, Stack, ToggleButton};
 
 
+use crate::apply::{apply_plan, ApplyPlan};
 use crate::device::DeviceManager;
 use crate::state::DeviceConfig;
-use crate::transport::HidrawTransport;
-use crate::{buttons, detection, macros};
+use crate::transport::{usb_reset, HidrawTransport};
+use crate::{buttons, detection, macros, validation};
 
 const W: i32 = 804;
 const H: i32 = 650;
@@ -28,6 +29,9 @@ struct Classic {
     rgb: Label,
     acoes: Rc<RefCell<Vec<Button>>>,
     radios: Rc<RefCell<Vec<gtk::CheckButton>>>,
+    dpi_scales: Rc<RefCell<Vec<Scale>>>,
+    dpi_toggles: Rc<RefCell<Vec<gtk::CheckButton>>>,
+    dpi_valores: Rc<RefCell<Vec<Label>>>,
 }
 
 fn asset(nome: &str) -> String {
@@ -105,7 +109,7 @@ fn build(app: &Application) {
 
     let (geral, stato) = build_geral();
     stack.add_named(&geral, Some("general"));
-    let (dpi_page, dpi_lbl) = build_dpi();
+    let (dpi_page, dpi_lbl, dpi_scales, dpi_toggles, dpi_valores) = build_dpi();
     stack.add_named(&dpi_page, Some("dpi"));
     let (light_page, light_lbl) = build_light();
     stack.add_named(&light_page, Some("light"));
@@ -184,16 +188,18 @@ fn build(app: &Application) {
         px += 84.0;
     }
     let mut ax = 60.0;
-    for titulo in ["Save as", "Load", "Restore", "OK", "Cancel", "Apply"] {
-        let b = Button::with_label(titulo);
+    let save_as = Button::with_label("Save as");
+    let load_btn = Button::with_label("Load");
+    let restore = Button::with_label("Restore");
+    let ok_btn = Button::with_label("OK");
+    let cancel = Button::with_label("Cancel");
+    let apply = Button::with_label("Apply");
+    for b in [&save_as, &load_btn, &restore, &ok_btn, &cancel, &apply] {
         b.set_width_request(88);
         b.set_height_request(28);
         b.add_css_class("classic-action");
-        ax += match titulo {
-            "Save as" | "Load" => 92.0,
-            _ => 96.0,
-        };
-        root.put(&b, ax - 88.0, 590.0);
+        ax += 94.0;
+        root.put(b, ax - 88.0, 590.0);
     }
     // Atalhos para os editores funcionais, sem quebrar as 4 abas do original.
     for (titulo, pagina) in [("Buttons", "buttons"), ("Macro", "macros"), ("Profile", "profiles")] {
@@ -208,12 +214,162 @@ fn build(app: &Application) {
         ax += 78.0;
     }
 
+    *stato.dpi_scales.borrow_mut() = dpi_scales;
+    *stato.dpi_toggles.borrow_mut() = dpi_toggles;
+    *stato.dpi_valores.borrow_mut() = dpi_valores;
+    wire_classic(&stato, &apply, &save_as, &load_btn, &restore, &cancel);
+
     window.set_child(Some(&root));
+    let pagina = std::env::var("M808_PAGE").unwrap_or_else(|_| "general".to_string());
+    let stack_pagina = stack.clone();
+    gtk::glib::idle_add_local_once(move || stack_pagina.set_visible_child_name(&pagina));
     window.present();
 
     // Leitura automática ao abrir.
     let _ = &dpi_lbl;
     atualizar(&stato, &stato.dpi.clone(), &light_lbl);
+}
+
+fn wire_classic(
+    stato: &Classic,
+    apply: &Button,
+    save_as: &Button,
+    load: &Button,
+    restore: &Button,
+    cancel: &Button,
+) {
+    let valores = validation::all_dpi_values();
+
+    for (i, scale) in stato.dpi_scales.borrow().clone().into_iter().enumerate() {
+        let s = stato.clone();
+        let vals = valores.clone();
+        scale.connect_value_changed(move |sc| {
+            let idx = sc.value() as usize;
+            if idx >= vals.len() {
+                return;
+            }
+            let cpi = vals[idx];
+            if let Some(cfg) = s.config.borrow().clone() {
+                let mut local = cfg.clone();
+                if let Some(stage) = local.profiles[0].stages.get_mut(i) {
+                    stage.cpi = Some(cpi);
+                }
+                *s.local.borrow_mut() = Some(local);
+            }
+            if let Some(lbl) = s.dpi_valores.borrow().get(i) {
+                lbl.set_label(&cpi.to_string());
+            }
+            s.status.set_label("Alterações pendentes — clique em Apply");
+        });
+    }
+
+    for (i, toggle) in stato.dpi_toggles.borrow().clone().into_iter().enumerate() {
+        let s = stato.clone();
+        toggle.connect_toggled(move |t| {
+            if let Some(cfg) = s.config.borrow().clone() {
+                let mut local = cfg.clone();
+                if let Some(stage) = local.profiles[0].stages.get_mut(i) {
+                    stage.enabled = t.is_active();
+                }
+                *s.local.borrow_mut() = Some(local);
+            }
+            s.status.set_label("Alterações pendentes — clique em Apply");
+        });
+    }
+
+    let limpar = |s: &Classic| {
+        let Some(cfg) = s.config.borrow().clone() else { return };
+        *s.local.borrow_mut() = Some(cfg.clone());
+        let valores_dpi = validation::all_dpi_values();
+        for (i, scale) in s.dpi_scales.borrow().iter().enumerate() {
+            let cpi = cfg.profiles[0].stages.get(i).and_then(|st| st.cpi).unwrap_or(200);
+            let idx = valores_dpi.iter().position(|v| *v == cpi).unwrap_or(0);
+            scale.set_value(idx as f64);
+            if let Some(lbl) = s.dpi_valores.borrow().get(i) {
+                lbl.set_label(&cpi.to_string());
+            }
+            if let Some(t) = s.dpi_toggles.borrow().get(i) {
+                t.set_active(cfg.profiles[0].stages.get(i).map(|st| st.enabled).unwrap_or(false));
+            }
+        }
+        s.status.set_label("Estado local restaurado para o valor lido.");
+    };
+
+    let s = stato.clone();
+    restore.connect_clicked(move |_| limpar(&s));
+    let s = stato.clone();
+    cancel.connect_clicked(move |_| limpar(&s));
+
+    let s = stato.clone();
+    save_as.connect_clicked(move |_| {
+        let nome = "classic";
+        let Some(cfg) = s.local.borrow().clone() else { return };
+        match crate::persistence::save_profile(nome, &cfg) {
+            Ok(p) => s.status.set_label(&format!("Salvo: {}", p.display())),
+            Err(e) => s.status.set_label(&e.to_string()),
+        }
+    });
+    let s = stato.clone();
+    load.connect_clicked(move |_| {
+        match crate::persistence::load_profile("classic") {
+            Ok(cfg) => {
+                *s.config.borrow_mut() = Some(cfg.clone());
+                *s.local.borrow_mut() = Some(cfg.clone());
+                atualizar(&s, &s.dpi.clone(), &Label::new(None));
+                s.status.set_label("Perfil local carregado (não enviado).");
+            }
+            Err(e) => s.status.set_label(&e.to_string()),
+        }
+    });
+
+    let _ = &apply;
+    let s = stato.clone();
+    apply.connect_clicked(move |_| {
+        let (Some(real), Some(local)) = (s.config.borrow().clone(), s.local.borrow().clone()) else {
+            return;
+        };
+        let plan = match ApplyPlan::from_diff(&real, &local) {
+            Ok(p) => p,
+            Err(e) => {
+                s.status.set_label(&e.to_string());
+                return;
+            }
+        };
+        if plan.changes.is_empty() {
+            s.status.set_label("Nenhuma alteração pendente.");
+            return;
+        }
+        let dialog = MessageDialog::builder()
+            .modal(true)
+            .title("Apply")
+            .message_type(MessageType::Question)
+            .buttons(ButtonsType::OkCancel)
+            .text(format!("Enviar {} alteração(ões) ao mouse?", plan.changes.len()))
+            .build();
+        let s2 = s.clone();
+        dialog.connect_response(move |dlg, resposta| {
+            dlg.close();
+            if resposta != ResponseType::Ok { return; }
+            let mut d = match open() {
+                Ok(d) => d,
+                Err(e) => { s2.status.set_label(&e.to_string()); return; }
+            };
+            match apply_plan(&mut d.transport, &plan, &real, &local, true, true, 8) {
+                Ok(r) => {
+                    s2.status.set_label(&r.message);
+                    if let Some(cfg) = r.verified {
+                        *s2.config.borrow_mut() = Some(cfg.clone());
+                        *s2.local.borrow_mut() = Some(cfg);
+                    }
+                    if let Some(node) = detection::usbfs_node() {
+                        let _ = usb_reset(&node);
+                    }
+                }
+                Err(e) => s2.status.set_label(&e.to_string()),
+            }
+        });
+        dialog.show();
+    });
 }
 
 fn build_geral() -> (Box, Classic) {
@@ -295,22 +451,53 @@ fn build_geral() -> (Box, Classic) {
             rgb,
             acoes,
             radios,
+            dpi_scales: Rc::new(RefCell::new(Vec::new())),
+            dpi_toggles: Rc::new(RefCell::new(Vec::new())),
+            dpi_valores: Rc::new(RefCell::new(Vec::new())),
         },
     )
 }
 
-fn build_dpi() -> (Box, Label) {
+fn build_dpi() -> (Box, Label, Vec<Scale>, Vec<gtk::CheckButton>, Vec<Label>) {
     let fixed = Fixed::new();
     fixed.set_width_request(662);
     fixed.set_height_request(360);
-    let titulo = lbl("DPI stages", "classic-section");
+    let titulo = lbl("DPI", "classic-section");
     fixed.put(&titulo, 20.0, 10.0);
-    let detalhe = lbl("Estágios lidos automaticamente ao abrir.", "classic-value");
+
+    let valores = crate::validation::all_dpi_values();
+    let mut scales = Vec::new();
+    let mut toggles = Vec::new();
+    let mut rotulos = Vec::new();
+
+    for i in 0..5 {
+        let y = 42.0 + i as f64 * 58.0;
+        let toggle = gtk::CheckButton::with_label(&format!("DPI {}", i + 1));
+        toggle.set_active(true);
+        toggle.add_css_class("classic-poll");
+        fixed.put(&toggle, 20.0, y);
+
+        let scale = Scale::with_range(gtk::Orientation::Horizontal, 0.0, (valores.len() - 1) as f64, 1.0);
+        scale.set_width_request(360);
+        scale.set_height_request(24);
+        scale.add_css_class("classic-scale");
+        fixed.put(&scale, 130.0, y);
+
+        let valor = lbl("—", "classic-value");
+        valor.set_width_request(80);
+        fixed.put(&valor, 510.0, y + 2.0);
+
+        scales.push(scale);
+        toggles.push(toggle);
+        rotulos.push(valor);
+    }
+    let detalhe = lbl("Movendo a barra você altera o CPI; clique em Apply para gravar.", "classic-value");
     detalhe.set_width_request(600);
-    fixed.put(&detalhe, 20.0, 44.0);
+    fixed.put(&detalhe, 20.0, 336.0);
+
     let caixa = Box::builder().orientation(gtk::Orientation::Vertical).build();
     caixa.append(&fixed);
-    (caixa, detalhe)
+    (caixa, detalhe, scales, toggles, rotulos)
 }
 
 fn build_light() -> (Box, Label) {
@@ -451,6 +638,22 @@ fn atualizar(stato: &Classic, dpi: &Label, light: &Label) {
                             .unwrap_or_else(|| "key".to_string())
                     };
                     btn.set_label(&nome);
+                }
+            }
+            let vals = validation::all_dpi_values();
+            for i in 0..5 {
+                if let Some(stage) = p.stages.get(i) {
+                    let cpi = stage.cpi.unwrap_or(200);
+                    let idx = vals.iter().position(|v| *v == cpi).unwrap_or(0);
+                    if let Some(scale) = stato.dpi_scales.borrow().get(i) {
+                        scale.set_value(idx as f64);
+                    }
+                    if let Some(l) = stato.dpi_valores.borrow().get(i) {
+                        l.set_label(&cpi.to_string());
+                    }
+                    if let Some(t) = stato.dpi_toggles.borrow().get(i) {
+                        t.set_active(stage.enabled);
+                    }
                 }
             }
             light.set_label(&format!(

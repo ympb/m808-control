@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 — 2026-12-04
+
+- Aba DPI com 5 barras editáveis, toggle de estágio e valor em CPI.
+- Botão Apply da GUI clássica agora aplica alterações com confirmação, backup e verificação.
+- Valores DPI lidos do mouse preenchem as barras ao abrir.
+
 ## 0.3.3 — 2026-12-04
 
 - Removido o texto “Clique em Conectar” da aba DPI (a leitura é automática).
