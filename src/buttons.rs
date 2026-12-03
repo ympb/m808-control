@@ -142,7 +142,19 @@ pub static SLOT_LABELS: &[&str] = &[
 
 pub fn slot_is_editable(i: usize, bytes: [u8; 4]) -> bool {
     // Slot 3 tem código não reconhecido no nosso exemplar.
-    i != 2 && i < SLOT_OFFSETS.len() && index_of(bytes).is_some()
+    if i == 2 || i >= SLOT_OFFSETS.len() {
+        return false;
+    }
+    // Atribuições de macro (91 SLOT FLAGS LOOPS) têm bytes variáveis e
+    // devem continuar editáveis — antes ficavam cinzas.
+    crate::macros::parse_binding(bytes).is_some() || index_of(bytes).is_some()
+}
+
+/// Índice na ACTIONS da entrada "Macro N" para um slot de macro.
+pub fn macro_action_index(slot: u8) -> Option<usize> {
+    ACTIONS
+        .iter()
+        .position(|a| a.bytes[0] == 0x91 && a.bytes[1] == slot)
 }
 
 #[cfg(test)]
@@ -187,6 +199,9 @@ mod tests {
         assert!(slot_is_editable(0, [0x81, 0, 0, 0]));
         // A roda tem endereço próprio e é editável mesmo com código 0.
         assert!(slot_is_editable(9, [0, 0, 0, 0]));
+        // Botão com macro (como o botão 8) não pode ficar cinza.
+        assert!(slot_is_editable(7, [0x91, 0x80, 0xff, 0xff]));
+        assert_eq!(macro_action_index(0), Some(36));
         assert_eq!(SLOT_OFFSETS[8], 0x9a);
         assert_eq!(SLOT_OFFSETS[9], 0x9e);
     }

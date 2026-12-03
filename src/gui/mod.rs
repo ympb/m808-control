@@ -509,6 +509,9 @@ fn populate_controls(state: &UiState, cfg: &DeviceConfig) {
     for (i, combo) in state.buttons.combos.iter().enumerate() {
         let bytes = p.buttons.get(i).copied().unwrap_or([0; 4]);
         if let Some((slot, mode, loops)) = crate::macros::parse_binding(bytes) {
+            if let Some(idx) = crate::buttons::macro_action_index(slot) {
+                combo.set_active(Some(idx as u32));
+            }
             state.buttons.macro_slot.set_active(Some(slot as u32));
             let id = match mode {
                 crate::macros::MacroMode::Loop => "loop",

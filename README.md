@@ -9,7 +9,7 @@ Repositório: https://github.com/ympb/m808-control · Release: https://github.co
 ## Instalação rápida (CachyOS / Arch)
 
 ```bash
-sudo pacman -U https://github.com/ympb/m808-control/releases/download/v0.1.7/m808-control-0.1.0-17-x86_64.pkg.tar.zst
+sudo pacman -U https://github.com/ympb/m808-control/releases/download/v0.1.8/m808-control-0.1.0-18-x86_64.pkg.tar.zst
 ```
 
 Se a regra udev ainda não estiver instalada:

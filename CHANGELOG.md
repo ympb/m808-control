@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 — 2026-12-03
+
+- Botões com atribuição de macro (ex.: botão 8 com `91 80 ff ff`) não aparecem mais cinzas na página Buttons; o seletor agora mostra "Macro N" e continua editável.
+
 ## 0.1.7 — 2026-12-02
 
 - Comando `--fix-macro-button` para mover a macro do botão 7 para o botão 8 e restaurar o botão 7 como DPI−, com backup e verificação por releitura.
