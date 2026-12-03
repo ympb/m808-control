@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-2 — 2026-12-03
+
+- Nome de ícone trocado para `redragon-m808-control` para evitar o cache do DMS; o launcher agora mostra o dragão vermelho oficial.
+
 ## 0.2.0 — 2026-12-03
 
 - Logo oficial da Redragon (SVG do site oficial, autorizado pelo usuário) adotado como ícone do app e do `.desktop`.

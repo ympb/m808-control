@@ -1,6 +1,6 @@
 pkgname=m808-control
 pkgver=0.2.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Configurador nativo Linux para Redragon Storm M808 (somente leitura nesta versão)"
 arch=('x86_64')
 url="https://github.com/m808-control/m808-control"
@@ -27,13 +27,13 @@ package() {
     install -Dm644 "packaging/desktop/m808-control.desktop" \
         "$pkgdir/usr/share/applications/m808-control.desktop"
     install -Dm644 "assets/m808-control.svg" \
-        "$pkgdir/usr/share/icons/hicolor/scalable/apps/m808-control.svg"
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/redragon-m808-control.svg"
     install -Dm644 "assets/redragon-logo.png" \
         "$pkgdir/usr/share/m808-control/assets/redragon-logo.png"
     install -Dm644 "assets/icons/128x128/m808-control.png" \
-        "$pkgdir/usr/share/icons/hicolor/128x128/apps/m808-control.png"
+        "$pkgdir/usr/share/icons/hicolor/128x128/apps/redragon-m808-control.png"
     install -Dm644 "assets/icons/256x256/m808-control.png" \
-        "$pkgdir/usr/share/icons/hicolor/256x256/apps/m808-control.png"
+        "$pkgdir/usr/share/icons/hicolor/256x256/apps/redragon-m808-control.png"
     install -Dm644 "packaging/udev/99-m808-control.rules" \
         "$pkgdir/usr/share/m808-control/udev/99-m808-control.rules"
     install -Dm644 "scripts/install-udev.sh" \
