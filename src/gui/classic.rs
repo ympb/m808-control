@@ -195,6 +195,18 @@ fn build(app: &Application) {
         };
         root.put(&b, ax - 88.0, 590.0);
     }
+    // Atalhos para os editores funcionais, sem quebrar as 4 abas do original.
+    for (titulo, pagina) in [("Buttons", "buttons"), ("Macro", "macros"), ("Profile", "profiles")] {
+        let b = Button::with_label(titulo);
+        b.set_width_request(74);
+        b.set_height_request(28);
+        b.add_css_class("classic-action");
+        let s = stack.clone();
+        let p = pagina.to_string();
+        b.connect_clicked(move |_| s.set_visible_child_name(&p));
+        root.put(&b, ax, 590.0);
+        ax += 78.0;
+    }
 
     window.set_child(Some(&root));
     window.present();
@@ -293,7 +305,7 @@ fn build_dpi() -> (Box, Label) {
     fixed.set_height_request(360);
     let titulo = lbl("DPI stages", "classic-section");
     fixed.put(&titulo, 20.0, 10.0);
-    let detalhe = lbl("Clique em Conectar/Geral para ler os valores.", "classic-value");
+    let detalhe = lbl("Estágios lidos automaticamente ao abrir.", "classic-value");
     detalhe.set_width_request(600);
     fixed.put(&detalhe, 20.0, 44.0);
     let caixa = Box::builder().orientation(gtk::Orientation::Vertical).build();

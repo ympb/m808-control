@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3 — 2026-12-04
+
+- Removido o texto “Clique em Conectar” da aba DPI (a leitura é automática).
+- Botões de atalho Buttons / Macro / Profile na barra inferior para recuperar os editores sem quebrar as 4 abas do original.
+
 ## 0.3.2 — 2026-12-04
 
 - Ajustes de posicionamento para ficar mais idêntico ao original: 4 abas largas, mouse e lista de botões mais à direita, sliders e polling no painel direito, perfis dentro do painel.
