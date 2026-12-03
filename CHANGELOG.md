@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 — 2026-12-04
+
+- Modo clássico com layout fixo (padrão): cabeçalho com logo/emblema/RGB, abas, mouse ilustrado, lista de 11 botões, painel de status, perfis e barra de ações — bem mais próximo do software original.
+- `M808_MODERN=1` mantém a interface anterior disponível.
+- Páginas Buttons/Macro/Profile reaproveitam os editores funcionais dentro do layout clássico.
+
 ## 0.3.0 — 2026-12-03
 
 - GUI reformulada no formato do software original: cabeçalho com logo/emblema/"RGB GAMING MOUSE", barra de abas horizontais (General, DPI, Light, Buttons, Macro, Profile, Info), paleta cinza-escuro + vermelho e botões de ação vermelhos.

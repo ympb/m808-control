@@ -1,0 +1,86 @@
+window {
+    background-color: #101010;
+    color: #f2f2f2;
+    font-family: "Inter", "Noto Sans", sans-serif;
+    font-size: 12px;
+}
+
+.classic-panel {
+    background-color: #1c1c1c;
+    border: 1px solid #444;
+}
+
+.classic-rgb {
+    color: #e60012;
+    font-size: 28px;
+    font-weight: 800;
+    font-style: italic;
+}
+
+.classic-gaming {
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.classic-tab, .classic-profile {
+    background-color: #202020;
+    color: #f2f2f2;
+    border: 1px solid #e60012;
+    border-radius: 0;
+    font-weight: 700;
+}
+.classic-tab:checked, .classic-profile:checked {
+    background-color: #e60012;
+    color: #ffffff;
+}
+
+.classic-redbtn {
+    background-color: #8e0009;
+    color: #ffffff;
+    border: 1px solid #e60012;
+    border-radius: 0;
+    font-weight: 700;
+}
+.classic-redbtn:hover { background-color: #c00010; }
+
+.classic-num {
+    color: #ffffff;
+    background-color: #111;
+    border: 1px solid #e60012;
+    border-radius: 50%;
+    min-width: 22px;
+    min-height: 22px;
+    font-weight: 700;
+}
+
+.classic-section { color: #ffffff; font-weight: 700; font-size: 14px; }
+.classic-value { color: #e0e0e0; }
+.classic-status { color: #ff6b6b; }
+
+.classic-effect {
+    background-color: #6a0007;
+    color: #ffffff;
+    border: 1px solid #e60012;
+    border-radius: 0;
+    font-weight: 700;
+}
+.classic-effect:checked { background-color: #e60012; }
+
+.classic-action {
+    background-color: #303030;
+    color: #ffffff;
+    border: 1px solid #555;
+    border-radius: 0;
+}
+
+.classic-swatch { border-radius: 0; }
+
+.classic-scale {
+    background-color: #222;
+}
+.classic-scale trough, .classic-scale progress {
+    background-color: #e60012;
+}
+.classic-poll { color: #f2f2f2; }

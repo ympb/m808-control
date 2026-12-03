@@ -6,6 +6,7 @@
 
 #![allow(deprecated)]
 
+pub(crate) mod classic;
 mod theme;
 
 use std::cell::RefCell;
@@ -144,6 +145,12 @@ struct UiState {
 }
 
 pub fn run() {
+    // Interface clássica é o padrão (pedido do usuário). M808_MODERN=1
+    // mantém a versão anterior disponível.
+    if std::env::var("M808_MODERN").is_err() {
+        classic::run();
+        return;
+    }
     let app = Application::builder()
         .application_id("com.m808control.M808Control")
         .build();
@@ -152,7 +159,7 @@ pub fn run() {
     app.run_with_args(&["m808-control"] as &[&str]);
 }
 
-fn text(text: &str, class: &str) -> Label {
+pub(crate) fn text(text: &str, class: &str) -> Label {
     let l = Label::builder().label(text).halign(Align::Start).build();
     l.set_xalign(0.0);
     l.set_wrap(true);
@@ -1782,7 +1789,7 @@ fn refresh_profiles_view(state: &UiState) {
         .set_label(&format!("{} perfil(is) onboard\n\n{}", lista.len(), linhas.join("\n")));
 }
 
-fn build_profiles_page() -> (Box, ProfilesView) {
+pub(crate) fn build_profiles_page() -> (Box, ProfilesView) {
     let page = Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(16)
@@ -1942,7 +1949,7 @@ fn refresh_macro_view(state: &UiState) {
     state.macros.apply.set_sensitive(mudou);
 }
 
-fn build_macros_page() -> (Box, MacrosView) {
+pub(crate) fn build_macros_page() -> (Box, MacrosView) {
     let page = Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(12)
@@ -2114,7 +2121,7 @@ fn build_macros_page() -> (Box, MacrosView) {
     )
 }
 
-fn build_buttons_page() -> (Box, ButtonsView) {
+pub(crate) fn build_buttons_page() -> (Box, ButtonsView) {
     let page = Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(16)
