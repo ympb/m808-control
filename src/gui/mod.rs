@@ -261,7 +261,7 @@ fn build_ui(app: &Application) {
     for (name, _, widget) in &pages {
         stack.add_named(widget, Some(name));
     }
-    stack.set_visible_child_name("dashboard");
+    let pagina_inicial = std::env::var("M808_PAGE").unwrap_or_else(|_| "dashboard".to_string());
 
     let stack_for_row = stack.clone();
     sidebar.connect_row_selected(move |_, row| {
@@ -271,6 +271,13 @@ fn build_ui(app: &Application) {
                 stack_for_row.set_visible_child_name(&name);
             }
         }
+    });
+    // A seleção automática da primeira linha acontece depois; aplicar na
+    // próxima iteração do main loop para garantir que a página escolhida valha.
+    let stack_idle = stack.clone();
+    let pagina_idle = pagina_inicial.clone();
+    gtk::glib::idle_add_local_once(move || {
+        stack_idle.set_visible_child_name(&pagina_idle);
     });
 
     let state = UiState {
@@ -1559,10 +1566,29 @@ fn refresh_button_hints(state: &UiState) {
         let id = combo.active_id().unwrap_or_default();
         let texto = if let Ok(i) = id.parse::<usize>() {
             match crate::buttons::ACTIONS.get(i) {
-                Some(a) => format!(
-                    "{} · {:02x} {:02x} {:02x} {:02x}",
-                    a.hint, a.bytes[0], a.bytes[1], a.bytes[2], a.bytes[3]
-                ),
+                Some(a) => {
+                    let bytes = if a.bytes[0] == 0x91 {
+                        let slot = state
+                            .buttons
+                            .macro_slot
+                            .active_id()
+                            .and_then(|v| v.parse::<u8>().ok())
+                            .unwrap_or(0);
+                        let mode = match state.buttons.macro_mode.active_id().as_deref() {
+                            Some("held") => crate::macros::MacroMode::WhileHeld,
+                            Some("toggle") => crate::macros::MacroMode::Toggle,
+                            _ => crate::macros::MacroMode::Loop,
+                        };
+                        let loops = state.buttons.macro_loops.value() as u32;
+                        crate::macros::binding(slot, mode, loops)
+                    } else {
+                        a.bytes
+                    };
+                    format!(
+                        "{} · {:02x} {:02x} {:02x} {:02x}",
+                        a.hint, bytes[0], bytes[1], bytes[2], bytes[3]
+                    )
+                }
                 None => "—".to_string(),
             }
         } else {

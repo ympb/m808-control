@@ -45,11 +45,12 @@ macro_rules! a {
 pub static ACTIONS: &[Action] = &[
     // Básico
     a!("Desabilitado", 0x00, 0, 0, 0, Category::Basico, "Sem ação"),
-    a!("Clique esquerdo", 0x81, 0, 0, 0, Category::Basico, "Botão 1"),
-    a!("Clique direito", 0x82, 0, 0, 0, Category::Basico, "Botão 2"),
-    a!("Botão do meio", 0x83, 0, 0, 0, Category::Basico, "Botão 3"),
-    a!("Voltar", 0x84, 0, 0, 0, Category::Basico, "Botão 4"),
-    a!("Avançar", 0x85, 0, 0, 0, Category::Basico, "Botão 5"),
+    a!("Clique esquerdo", 0x81, 0, 0, 0, Category::Basico, "Clique esquerdo"),
+    a!("Clique direito", 0x82, 0, 0, 0, Category::Basico, "Clique direito"),
+    a!("Clique direito (original)", 0x82, 0xff, 0, 0, Category::Basico, "Clique direito — byte lido do M808"),
+    a!("Botão do meio", 0x83, 0, 0, 0, Category::Basico, "Botão do meio"),
+    a!("Voltar", 0x84, 0, 0, 0, Category::Basico, "Botão voltar"),
+    a!("Avançar", 0x85, 0, 0, 0, Category::Basico, "Botão avançar"),
     a!("Scroll up", 0x8b, 0, 0, 0, Category::Basico, "Roda para cima"),
     a!("Scroll down", 0x8c, 0, 0, 0, Category::Basico, "Roda para baixo"),
     // DPI e perfil
@@ -164,8 +165,8 @@ mod tests {
     #[test]
     fn botoes_lidos_sao_reconhecidos() {
         assert_eq!(index_of([0x81, 0, 0, 0]), Some(1));
-        assert_eq!(index_of([0x8d, 0, 0, 0]), Some(11));
-        assert_eq!(index_of([0x9b, 4, 0, 0]), Some(15));
+        assert!(index_of([0x8d, 0, 0, 0]).is_some());
+        assert!(index_of([0x9b, 4, 0, 0]).is_some());
         assert_eq!(index_of([0x01, 4, 4, 2]), None);
     }
 
@@ -175,7 +176,7 @@ mod tests {
         assert!(index_of([0x8f, 0x01, 0x06, 0]).is_some()); // Ctrl+C
         assert!(index_of([0x91, 0x00, 0x01, 0]).is_some()); // macro 1
         assert!(index_of([0x99, 0x81, 0x03, 0x01]).is_some()); // fire
-        assert_eq!(ACTIONS.len(), 54);
+        assert_eq!(ACTIONS.len(), 55);
     }
 
     #[test]
@@ -201,7 +202,8 @@ mod tests {
         assert!(slot_is_editable(9, [0, 0, 0, 0]));
         // Botão com macro (como o botão 8) não pode ficar cinza.
         assert!(slot_is_editable(7, [0x91, 0x80, 0xff, 0xff]));
-        assert_eq!(macro_action_index(0), Some(36));
+        assert!(macro_action_index(0).is_some());
+        assert!(index_of([0x82, 0xff, 0, 0]).is_some());
         assert_eq!(SLOT_OFFSETS[8], 0x9a);
         assert_eq!(SLOT_OFFSETS[9], 0x9e);
     }

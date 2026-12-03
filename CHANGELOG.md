@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.9 — 2026-12-03
+
+- Botão 2 (clique direito) deixa de ficar cinza: reconhecemos a variante real `82 ff 00 00` lida do M808.
+- A dica do botão com macro mostra os bytes reais da atribuição (`91 80 ff ff`) em vez dos bytes genéricos da ação.
+- Removidos números de botão das dicas das ações (estavam trocados).
+- Flag de depuração `M808_PAGE=buttons` para abrir a GUI numa página específica.
+
 ## 0.1.8 — 2026-12-03
 
 - Botões com atribuição de macro (ex.: botão 8 com `91 80 ff ff`) não aparecem mais cinzas na página Buttons; o seletor agora mostra "Macro N" e continua editável.
