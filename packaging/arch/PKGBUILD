@@ -1,5 +1,5 @@
 pkgname=m808-control
-pkgver=0.3.1
+pkgver=0.3.2
 pkgrel=1
 pkgdesc="Configurador nativo Linux para Redragon Storm M808 (somente leitura nesta versão)"
 arch=('x86_64')
@@ -30,6 +30,8 @@ package() {
         "$pkgdir/usr/share/icons/hicolor/scalable/apps/redragon-m808-control.svg"
     install -Dm644 "assets/redragon-logo.png" \
         "$pkgdir/usr/share/m808-control/assets/redragon-logo.png"
+    install -Dm644 "assets/mouse-classic.svg" \
+        "$pkgdir/usr/share/m808-control/assets/mouse-classic.svg"
     install -Dm644 "assets/icons/128x128/m808-control.png" \
         "$pkgdir/usr/share/icons/hicolor/128x128/apps/redragon-m808-control.png"
     install -Dm644 "assets/icons/256x256/m808-control.png" \

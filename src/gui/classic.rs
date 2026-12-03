@@ -27,6 +27,7 @@ struct Classic {
     polling: Label,
     rgb: Label,
     acoes: Rc<RefCell<Vec<Button>>>,
+    radios: Rc<RefCell<Vec<gtk::CheckButton>>>,
 }
 
 fn asset(nome: &str) -> String {
@@ -72,6 +73,7 @@ fn build(app: &Application) {
         .default_height(H)
         .resizable(false)
         .build();
+    window.set_size_request(W, H);
 
     let root = Fixed::new();
     root.set_size_request(W, H);
@@ -116,22 +118,33 @@ fn build(app: &Application) {
     let (perfis, _) = super::build_profiles_page();
     stack.add_named(&perfis, Some("profiles"));
 
+    // Quatro abas, exatamente como no software original.
     let abas = [
         ("general", "General"),
         ("dpi", "DPI"),
         ("light", "Light"),
-        ("buttons", "Buttons"),
-        ("macros", "Macro"),
-        ("profiles", "Profile"),
         ("info", "Info"),
     ];
     let mut x = 72.0;
     for (id, titulo) in abas {
         let aba = ToggleButton::new();
         aba.set_label(titulo);
-        aba.set_width_request(94);
+        aba.set_width_request(160);
         aba.set_height_request(28);
         aba.add_css_class("classic-tab");
+        if id == "general" {
+            aba.set_active(true);
+            aba.add_css_class("classic-active");
+        }
+        let aba_clone = aba.clone();
+        aba.connect_toggled(move |b| {
+            if b.is_active() {
+                b.add_css_class("classic-active");
+            } else {
+                b.remove_css_class("classic-active");
+            }
+            let _ = &aba_clone;
+        });
         root.put(&aba, x, 168.0);
         let s = stack.clone();
         let id = id.to_string();
@@ -140,7 +153,7 @@ fn build(app: &Application) {
                 s.set_visible_child_name(&id);
             }
         });
-        x += 96.0;
+        x += 169.0;
     }
     root.put(&stack, 72.0, 205.0);
 
@@ -154,10 +167,20 @@ fn build(app: &Application) {
         p.add_css_class("classic-profile");
         if i == 0 {
             p.set_active(true);
+            p.add_css_class("classic-active");
         }
+        let p_clone = p.clone();
+        p.connect_toggled(move |b| {
+            if b.is_active() {
+                b.add_css_class("classic-active");
+            } else {
+                b.remove_css_class("classic-active");
+            }
+            let _ = &p_clone;
+        });
         let st = stato.clone();
         p.connect_clicked(move |_| ativar_perfil(&st, i as u8));
-        root.put(&p, px, 585.0);
+        root.put(&p, px, 545.0);
         px += 84.0;
     }
     let mut ax = 60.0;
@@ -170,7 +193,7 @@ fn build(app: &Application) {
             "Save as" | "Load" => 92.0,
             _ => 96.0,
         };
-        root.put(&b, ax - 88.0, 620.0);
+        root.put(&b, ax - 88.0, 590.0);
     }
 
     window.set_child(Some(&root));
@@ -188,36 +211,64 @@ fn build_geral() -> (Box, Classic) {
 
     let mouse = Picture::for_filename(asset("mouse-classic.svg"));
     mouse.set_content_fit(ContentFit::Fill);
-    mouse.set_width_request(150);
-    mouse.set_height_request(230);
-    page.put(&mouse, 10.0, 5.0);
+    mouse.set_width_request(140);
+    mouse.set_height_request(240);
+    page.put(&mouse, 38.0, 18.0);
 
     let acoes: Rc<RefCell<Vec<Button>>> = Rc::new(RefCell::new(Vec::new()));
     for i in 0..11 {
         let num = lbl(&format!("{}", i + 1), "classic-num");
         num.set_width_request(24);
-        page.put(&num, 175.0, (8 + i * 30) as f64);
+        page.put(&num, 222.0, (10 + i * 30) as f64);
         let btn = Button::with_label("key");
-        btn.set_width_request(150);
-        btn.set_height_request(24);
+        btn.set_width_request(140);
+        btn.set_height_request(26);
         btn.add_css_class("classic-redbtn");
         let a = acoes.clone();
         btn.connect_clicked(move |b| mostrar_acoes(b, i, &a));
-        page.put(&btn, 205.0, (8 + i * 30) as f64);
+        page.put(&btn, 252.0, (10 + i * 30) as f64);
         acoes.borrow_mut().push(btn.clone());
     }
 
-    let titulo = lbl("Device status", "classic-section");
-    page.put(&titulo, 400.0, 8.0);
-    let dpi = lbl("DPI ativo: —", "classic-value");
-    page.put(&dpi, 400.0, 34.0);
+    // Painel direito igual ao original: barras + polling.
+    let mut sy = 8.0;
+    for nome in ["Acceleration", "Pointer speed", "Scroll speed", "Double-click"] {
+        let l = lbl(nome, "classic-section");
+        page.put(&l, 438.0, sy);
+        let scale = Scale::with_range(gtk::Orientation::Horizontal, 0.0, 20.0, 1.0);
+        scale.set_width_request(210);
+        scale.set_height_request(18);
+        scale.set_sensitive(false);
+        scale.add_css_class("classic-scale");
+        scale.set_value(6.0);
+        page.put(&scale, 438.0, sy + 20.0);
+        sy += 48.0;
+    }
+    let poll_lbl = lbl("Polling rate", "classic-section");
+    page.put(&poll_lbl, 438.0, sy);
+    let radios: Rc<RefCell<Vec<gtk::CheckButton>>> = Rc::new(RefCell::new(Vec::new()));
+    let mut rx = 438.0;
+    for (_, txt) in [("8", "125HZ"), ("4", "250HZ"), ("2", "500HZ"), ("1", "1000HZ")] {
+        let rb = gtk::CheckButton::with_label(txt);
+        rb.add_css_class("classic-poll");
+        rb.set_sensitive(false);
+        page.put(&rb, rx, sy + 22.0);
+        radios.borrow_mut().push(rb.clone());
+        rx += 52.0;
+    }
+
+    let dpi = lbl("DPI: —", "classic-value");
+    dpi.set_width_request(210);
+    page.put(&dpi, 438.0, sy + 52.0);
     let polling = lbl("Polling: —", "classic-value");
-    page.put(&polling, 400.0, 62.0);
+    polling.set_width_request(210);
+    page.put(&polling, 438.0, sy + 72.0);
     let rgb = lbl("RGB: —", "classic-value");
-    page.put(&rgb, 400.0, 90.0);
+    rgb.set_width_request(210);
+    page.put(&rgb, 438.0, sy + 92.0);
     let status = lbl("Conectando…", "classic-status");
-    status.set_width_request(250);
-    page.put(&status, 400.0, 130.0);
+    status.set_width_request(210);
+    page.put(&status, 438.0, sy + 112.0);
 
     let caixa = Box::builder().orientation(gtk::Orientation::Vertical).build();
     caixa.append(&page);
@@ -231,6 +282,7 @@ fn build_geral() -> (Box, Classic) {
             polling,
             rgb,
             acoes,
+            radios,
         },
     )
 }
@@ -369,6 +421,10 @@ fn atualizar(stato: &Classic, dpi: &Label, light: &Label) {
                 .map(|v| v.as_hz().to_string())
                 .unwrap_or_else(|| format!("0x{:02x}", p.polling));
             stato.polling.set_label(&format!("Polling gravado: {} Hz", hz));
+            let bytes = [8u8, 4, 2, 1];
+            for (rb, b) in stato.radios.borrow().iter().zip(bytes.iter()) {
+                rb.set_active(*b == p.polling);
+            }
             stato.rgb.set_label(&format!(
                 "RGB: #{:02X}{:02X}{:02X} · brilho {}",
                 p.lighting.r, p.lighting.g, p.lighting.b, p.lighting.brightness

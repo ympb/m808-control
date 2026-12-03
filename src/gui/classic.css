@@ -31,7 +31,7 @@ window {
     border-radius: 0;
     font-weight: 700;
 }
-.classic-tab:checked, .classic-profile:checked {
+button.classic-tab:checked, button.classic-profile:checked {
     background-color: #e60012;
     color: #ffffff;
 }
@@ -66,7 +66,7 @@ window {
     border-radius: 0;
     font-weight: 700;
 }
-.classic-effect:checked { background-color: #e60012; }
+button.classic-effect:checked { background-color: #e60012; }
 
 .classic-action {
     background-color: #303030;
@@ -84,3 +84,10 @@ window {
     background-color: #e60012;
 }
 .classic-poll { color: #f2f2f2; }
+
+.classic-active {
+    background-color: #e60012 !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+}

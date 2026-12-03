@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 — 2026-12-04
+
+- Ajustes de posicionamento para ficar mais idêntico ao original: 4 abas largas, mouse e lista de botões mais à direita, sliders e polling no painel direito, perfis dentro do painel.
+- Seletor de polling mostra o valor real lido do mouse.
+
 ## 0.3.1 — 2026-12-04
 
 - Modo clássico com layout fixo (padrão): cabeçalho com logo/emblema/RGB, abas, mouse ilustrado, lista de 11 botões, painel de status, perfis e barra de ações — bem mais próximo do software original.
