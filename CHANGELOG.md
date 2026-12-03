@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — 2026-12-03
+
+- GUI reformulada no formato do software original: cabeçalho com logo/emblema/"RGB GAMING MOUSE", barra de abas horizontais (General, DPI, Light, Buttons, Macro, Profile, Info), paleta cinza-escuro + vermelho e botões de ação vermelhos.
+- Barra inferior com 5 perfis e ações Save as / Load / Restore / Cancel / Apply.
+- Info reúne Device, Diagnostics e Settings.
+- Aviso de independência mantido na página Info e na documentação.
+
 ## 0.2.0-2 — 2026-12-03
 
 - Nome de ícone trocado para `redragon-m808-control` para evitar o cache do DMS; o launcher agora mostra o dragão vermelho oficial.

@@ -17,7 +17,7 @@ use gtk::gio::prelude::ApplicationExtManual;
 use gtk::prelude::*;
 use gtk::{
     Align, Application, ApplicationWindow, Box, Button, ButtonsType, CheckButton, ColorDialogButton,
-    ComboBoxText, Entry, Frame, HeaderBar, Image, Label, ListBox, MessageDialog, MessageType,
+    ComboBoxText, Entry, Frame, Image, Label, ListBox, MessageDialog, MessageType,
     Orientation, ResponseType, ScrolledWindow, SpinButton, Stack, ToggleButton,
 };
 
@@ -200,48 +200,46 @@ fn build_ui(app: &Application) {
     let window = ApplicationWindow::builder()
         .application(app)
         .title("REDRAGON Gaming Mouse")
-        .default_width(1120)
-        .default_height(760)
+        .default_width(880)
+        .default_height(700)
         .build();
+    window.add_css_class("m808-window");
 
-    let root = Box::builder().orientation(Orientation::Horizontal).build();
-    // Largura mínima explícita: `default_width` do GTK é apenas uma sugestão e
-    // o Hyprland estava abrindo a janela em ~671 px, cortando o conteúdo.
-    root.set_size_request(1000, 700);
+    let root = Box::builder().orientation(Orientation::Vertical).build();
+    root.set_size_request(860, 660);
     root.set_hexpand(true);
     root.set_vexpand(true);
-    let sidebar = ListBox::new();
-    sidebar.add_css_class("m808-sidebar");
-    sidebar.set_selection_mode(gtk::SelectionMode::Single);
 
-    let content = Box::builder().orientation(Orientation::Vertical).build();
-    content.set_hexpand(true);
-    content.set_vexpand(true);
-    let header = HeaderBar::new();
-    header.add_css_class("m808-header");
-    let titulo = Box::builder()
-        .orientation(Orientation::Horizontal)
-        .spacing(8)
-        .build();
+    // Cabeçalho no estilo do software original: logo à esquerda, emblema ao
+    // centro e "RGB GAMING MOUSE" à direita.
+    let topo = Box::builder().orientation(Orientation::Horizontal).spacing(10).build();
+    topo.add_css_class("m808-topbar");
     let caminho_logo = if Path::new("/usr/share/m808-control/assets/redragon-logo.png").exists() {
         "/usr/share/m808-control/assets/redragon-logo.png"
     } else {
         "assets/redragon-logo.png"
     };
     let logo = Image::from_file(caminho_logo);
-    logo.set_width_request(56);
-    titulo.append(&logo);
-    titulo.append(&text("REDRAGON Gaming Mouse", "m808-header-title"));
-    header.set_title_widget(Some(&titulo));
+    logo.set_width_request(150);
+    topo.append(&logo);
 
-    let header_status = text("0 alterações pendentes", "m808-subtitle");
-    header.pack_end(&header_status);
+    let emblema = Box::builder().orientation(Orientation::Vertical).build();
+    emblema.add_css_class("m808-emblem");
+    let emblema_img = Image::from_file(caminho_logo);
+    emblema_img.set_width_request(58);
+    emblema.append(&emblema_img);
+    topo.append(&emblema);
 
-    let apply = Button::with_label("Aplicar");
-    apply.add_css_class("m808-primary");
-    apply.set_sensitive(false);
-    apply.set_tooltip_text(Some("Envia escrita após confirmação explícita, com backup e verificação por releitura."));
-    header.pack_end(&apply);
+    let marca = Box::builder().orientation(Orientation::Vertical).build();
+    marca.set_hexpand(true);
+    let rgb = text("RGB", "m808-rgb-title");
+    rgb.set_halign(gtk::Align::End);
+    marca.append(&rgb);
+    let gaming = text("GAMING MOUSE", "m808-gaming");
+    gaming.set_halign(gtk::Align::End);
+    marca.append(&gaming);
+    topo.append(&marca);
+    root.append(&topo);
 
     let stack = Stack::new();
     stack.set_hexpand(true);
@@ -252,47 +250,92 @@ fn build_ui(app: &Application) {
     let (macros_page, macros) = build_macros_page();
     let (profiles_page, profiles) = build_profiles_page();
     let (light_page, lighting) = build_lighting_page();
-    let device_page = build_device_page();
+
+    let info_page = Box::builder().orientation(Orientation::Vertical).spacing(10).build();
+    info_page.append(&build_device_page());
+    info_page.append(&placeholder(
+        "Diagnostics",
+        "Relatório completo: tools/m808-control-diag",
+    ));
+    info_page.append(&build_settings_page());
+
     let pages: Vec<(&str, &str, gtk::Widget)> = vec![
-        ("dashboard", "Dashboard", dashboard_page.upcast()),
+        ("general", "General", dashboard_page.upcast()),
         ("dpi", "DPI", dpi_page.upcast()),
-        ("lighting", "Lighting", light_page.upcast()),
+        ("light", "Light", light_page.upcast()),
         ("buttons", "Buttons", buttons_page.upcast()),
-        ("macros", "Macros", macros_page.upcast()),
-        ("profiles", "Profiles", profiles_page.upcast()),
-        ("device", "Device", device_page.upcast()),
-        ("diagnostics", "Diagnostics", placeholder("Diagnostics", "Use o CLI tools/m808-control-diag para relatório completo.").upcast()),
-        ("settings", "Settings", build_settings_page().upcast()),
+        ("macros", "Macro", macros_page.upcast()),
+        ("profiles", "Profile", profiles_page.upcast()),
+        ("info", "Info", info_page.upcast()),
     ];
 
+    // Barra de abas horizontal, no lugar da sidebar.
+    let abas = Box::builder().orientation(Orientation::Horizontal).spacing(3).build();
+    abas.add_css_class("m808-tabs");
     for (name, title, _) in &pages {
-        let row = gtk::ListBoxRow::new();
-        row.set_widget_name(name);
-        row.set_child(Some(&text(title, "")));
-        sidebar.append(&row);
+        let aba = gtk::ToggleButton::new();
+        aba.set_label(title);
+        aba.set_widget_name(name);
+        aba.add_css_class("m808-tab");
+        abas.append(&aba);
+        let s = stack.clone();
+        let n = name.to_string();
+        aba.connect_clicked(move |btn| {
+            if btn.is_active() {
+                s.set_visible_child_name(&n);
+            }
+        });
     }
+    root.append(&abas);
 
     for (name, _, widget) in &pages {
         stack.add_named(widget, Some(name));
     }
-    let pagina_inicial = std::env::var("M808_PAGE").unwrap_or_else(|_| "dashboard".to_string());
-
-    let stack_for_row = stack.clone();
-    sidebar.connect_row_selected(move |_, row| {
-        if let Some(r) = row {
-            let name = r.widget_name().to_string();
-            if !name.is_empty() {
-                stack_for_row.set_visible_child_name(&name);
-            }
-        }
-    });
-    // A seleção automática da primeira linha acontece depois; aplicar na
-    // próxima iteração do main loop para garantir que a página escolhida valha.
+    let pagina_inicial = std::env::var("M808_PAGE").unwrap_or_else(|_| "general".to_string());
     let stack_idle = stack.clone();
     let pagina_idle = pagina_inicial.clone();
     gtk::glib::idle_add_local_once(move || {
         stack_idle.set_visible_child_name(&pagina_idle);
     });
+
+    let scroll = ScrolledWindow::new();
+    scroll.set_child(Some(&stack));
+    scroll.set_vexpand(true);
+    scroll.set_hexpand(true);
+    scroll.set_min_content_width(840);
+    scroll.set_min_content_height(480);
+    root.append(&scroll);
+
+    // Barra inferior no estilo do original: perfis + ações.
+    let rodape = Box::builder().orientation(Orientation::Horizontal).spacing(6).build();
+    rodape.add_css_class("m808-bottom");
+    let mut perfis_botoes: Vec<gtk::ToggleButton> = Vec::new();
+    for i in 0..5 {
+        let b = gtk::ToggleButton::new();
+        b.set_label(&format!("Profile {}", i + 1));
+        b.add_css_class("m808-profile");
+        if i == 0 {
+            b.set_active(true);
+        }
+        rodape.append(&b);
+        perfis_botoes.push(b);
+    }
+    let header_status = text("0 alterações pendentes", "m808-subtitle");
+    header_status.set_hexpand(true);
+    rodape.append(&header_status);
+
+    let save_as = Button::with_label("Save as");
+    let load_btn = Button::with_label("Load");
+    let restore = Button::with_label("Restore");
+    let cancel = Button::with_label("Cancel");
+    let apply = Button::with_label("Apply");
+    apply.add_css_class("m808-primary");
+    apply.set_sensitive(false);
+    apply.set_tooltip_text(Some("Aplica com confirmação, backup e verificação por releitura."));
+    for b in [&save_as, &load_btn, &restore, &cancel, &apply] {
+        rodape.append(b);
+    }
+    root.append(&rodape);
 
     let state = UiState {
         config: Rc::new(RefCell::new(None)),
@@ -322,6 +365,100 @@ fn build_ui(app: &Application) {
 
     wire_editing(&state);
 
+    // Botões da barra inferior.
+    let s = state.clone();
+    save_as.connect_clicked(move |_| {
+        let nome = s.profiles.name.text().to_string();
+        let Some(cfg) = s.local.borrow().clone() else {
+            return;
+        };
+        match persistence::save_profile(&nome, &cfg) {
+            Ok(p) => s.dashboard.status.set_label(&format!("Perfil salvo: {}", p.display())),
+            Err(e) => s.dashboard.status.set_label(&e.to_string()),
+        }
+    });
+    let s = state.clone();
+    load_btn.connect_clicked(move |_| {
+        let nome = s.profiles.name.text().to_string();
+        match persistence::load_profile(&nome) {
+            Ok(cfg) => {
+                update_views(&s, &cfg);
+                populate_controls(&s, &cfg);
+                *s.config.borrow_mut() = Some(cfg.clone());
+                *s.local.borrow_mut() = Some(cfg);
+                refresh_pending(&s);
+                s.dashboard.status.set_label("Perfil local carregado (não enviado).");
+            }
+            Err(e) => s.dashboard.status.set_label(&e.to_string()),
+        }
+    });
+    let restaurar = |s: &UiState| {
+        let Some(cfg) = s.config.borrow().clone() else {
+            return;
+        };
+        *s.local.borrow_mut() = Some(cfg.clone());
+        update_views(&s, &cfg);
+        populate_controls(&s, &cfg);
+        refresh_pending(&s);
+        s.dashboard.status.set_label("Alterações descartadas; estado local = estado lido.");
+    };
+    let s1 = state.clone();
+    restore.connect_clicked(move |_| restaurar(&s1));
+    let s2 = state.clone();
+    cancel.connect_clicked(move |_| {
+        let cfg = s2.config.borrow().clone();
+        if let Some(cfg) = cfg {
+            *s2.local.borrow_mut() = Some(cfg.clone());
+            update_views(&s2, &cfg);
+            populate_controls(&s2, &cfg);
+            refresh_pending(&s2);
+            s2.dashboard.status.set_label("Cancelado; nada foi enviado.");
+        }
+    });
+
+    for (i, botao) in perfis_botoes.into_iter().enumerate() {
+        let s = state.clone();
+        botao.connect_clicked(move |_| {
+            let idx = i as u8;
+            let dialog = MessageDialog::builder()
+                .transient_for(&s.window)
+                .modal(true)
+                .title("Ativar perfil")
+                .message_type(MessageType::Question)
+                .buttons(ButtonsType::OkCancel)
+                .text(format!("Ativar o perfil {} no mouse?", idx + 1))
+                .build();
+            let s2 = s.clone();
+            dialog.connect_response(move |dlg, resposta| {
+                dlg.close();
+                if resposta != ResponseType::Ok {
+                    return;
+                }
+                let (mut transport, _node) = match open_vendor() {
+                    Ok(v) => v,
+                    Err(e) => {
+                        s2.dashboard.status.set_label(&e.to_string());
+                        return;
+                    }
+                };
+                match apply_active_profile(&mut transport, idx, 8) {
+                    Ok(report) => {
+                        s2.dashboard.status.set_label(&report.message);
+                        if let Some(cfg) = report.verified {
+                            update_views(&s2, &cfg);
+                            populate_controls(&s2, &cfg);
+                            *s2.config.borrow_mut() = Some(cfg.clone());
+                            *s2.local.borrow_mut() = Some(cfg);
+                            refresh_pending(&s2);
+                        }
+                    }
+                    Err(e) => s2.dashboard.status.set_label(&e.to_string()),
+                }
+            });
+            dialog.show();
+        });
+    }
+
     // Gravação de macro: captura de teclado somente com a janela em foco
     // (Wayland não oferece hook global, mesma limitação do Dragonize).
     let controller = gtk::EventControllerKey::new();
@@ -341,17 +478,6 @@ fn build_ui(app: &Application) {
     });
     window.add_controller(controller);
 
-    content.append(&header);
-    let scroll = ScrolledWindow::new();
-    scroll.set_child(Some(&stack));
-    scroll.set_vexpand(true);
-    scroll.set_hexpand(true);
-    scroll.set_min_content_width(760);
-    scroll.set_min_content_height(520);
-    content.append(&scroll);
-
-    root.append(&sidebar);
-    root.append(&content);
     window.set_child(Some(&root));
     // Conexão automática: sem botão "Conectar". A leitura é somente leitura e
     // acontece na abertura; se o mouse não estiver presente, a UI mostra o erro.

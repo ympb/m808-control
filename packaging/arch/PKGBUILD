@@ -1,6 +1,6 @@
 pkgname=m808-control
-pkgver=0.2.0
-pkgrel=2
+pkgver=0.3.0
+pkgrel=1
 pkgdesc="Configurador nativo Linux para Redragon Storm M808 (somente leitura nesta versão)"
 arch=('x86_64')
 url="https://github.com/m808-control/m808-control"
