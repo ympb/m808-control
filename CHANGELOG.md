@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — 2026-12-03
+
+- Logo oficial da Redragon (SVG do site oficial, autorizado pelo usuário) adotado como ícone do app e do `.desktop`.
+- Nome exibido trocado para **REDRAGON Gaming Mouse**, igual ao software original. O pacote/repositório continua `m808-control`.
+- Cabeçalho da GUI agora mostra o logotipo ao lado do nome.
+- Aviso de projeto independente mantido na documentação e na página Settings.
+
 ## 0.1.9 — 2026-12-03
 
 - Botão 2 (clique direito) deixa de ficar cinza: reconhecemos a variante real `82 ff 00 00` lida do M808.

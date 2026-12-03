@@ -44,6 +44,7 @@ window {
 }
 
 .m808-title { font-size: 22px; font-weight: 700; color: #F4F5F7; }
+.m808-header-title { font-size: 12px; font-weight: 700; color: #F4F5F7; }
 .m808-subtitle { font-size: 13px; color: #9298A5; }
 .m808-value { font-size: 28px; font-weight: 700; color: #F4F5F7; }
 .m808-muted { color: #9298A5; }

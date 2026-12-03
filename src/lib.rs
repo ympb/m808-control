@@ -20,5 +20,7 @@ pub mod state;
 pub mod transport;
 pub mod validation;
 
-pub const PROJECT_NAME: &str = "M808 Control";
+/// Nome exibido igual ao software original, conforme solicitado.
+/// O nome do pacote/repositório continua `m808-control`.
+pub const PROJECT_NAME: &str = "REDRAGON Gaming Mouse";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

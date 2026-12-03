@@ -9,6 +9,7 @@
 mod theme;
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 use gtk4 as gtk;
@@ -16,8 +17,8 @@ use gtk::gio::prelude::ApplicationExtManual;
 use gtk::prelude::*;
 use gtk::{
     Align, Application, ApplicationWindow, Box, Button, ButtonsType, CheckButton, ColorDialogButton,
-    ComboBoxText, Entry, Frame, HeaderBar, Label, ListBox, MessageDialog, MessageType, Orientation,
-    ResponseType, ScrolledWindow, SpinButton, Stack, ToggleButton,
+    ComboBoxText, Entry, Frame, HeaderBar, Image, Label, ListBox, MessageDialog, MessageType,
+    Orientation, ResponseType, ScrolledWindow, SpinButton, Stack, ToggleButton,
 };
 
 use crate::apply::{apply_active_profile, apply_macros, apply_plan, ApplyPlan};
@@ -198,7 +199,7 @@ fn build_ui(app: &Application) {
 
     let window = ApplicationWindow::builder()
         .application(app)
-        .title("M808 Control")
+        .title("REDRAGON Gaming Mouse")
         .default_width(1120)
         .default_height(760)
         .build();
@@ -218,7 +219,20 @@ fn build_ui(app: &Application) {
     content.set_vexpand(true);
     let header = HeaderBar::new();
     header.add_css_class("m808-header");
-    header.set_title_widget(Some(&text("M808 Control", "m808-title")));
+    let titulo = Box::builder()
+        .orientation(Orientation::Horizontal)
+        .spacing(8)
+        .build();
+    let caminho_logo = if Path::new("/usr/share/m808-control/assets/redragon-logo.png").exists() {
+        "/usr/share/m808-control/assets/redragon-logo.png"
+    } else {
+        "assets/redragon-logo.png"
+    };
+    let logo = Image::from_file(caminho_logo);
+    logo.set_width_request(56);
+    titulo.append(&logo);
+    titulo.append(&text("REDRAGON Gaming Mouse", "m808-header-title"));
+    header.set_title_widget(Some(&titulo));
 
     let header_status = text("0 alterações pendentes", "m808-subtitle");
     header.pack_end(&header_status);
