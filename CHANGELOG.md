@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7 — 2026-12-02
+
+- Comando `--fix-macro-button` para mover a macro do botão 7 para o botão 8 e restaurar o botão 7 como DPI−, com backup e verificação por releitura.
+- `--dump-config` agora mostra "Macro N" quando o botão tem uma atribuição de macro.
+
 ## 0.1.6 — 2026-12-02
 
 - **Corrigido o bug que deixava as macros vazias**: os chunks de 56 bytes da escrita `f3` eram todos enviados para o mesmo endereço; o último (zeros) apagava os eventos. Agora o endereço avança em `chunk.len()`.

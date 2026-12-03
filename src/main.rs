@@ -30,9 +30,15 @@ fn main() {
                 for p in &cfg.profiles {
                     println!("perfil {}: polling byte 0x{:02x}, estágio ativo {}", p.index + 1, p.polling, p.active_stage + 1);
                     for (i, b) in p.buttons.iter().enumerate() {
-                        let nome = m808_control::buttons::index_of(*b)
-                            .map(|i| m808_control::buttons::ACTIONS[i].name)
-                            .unwrap_or("código desconhecido");
+                        let nome = if let Some((slot, _, _)) =
+                            m808_control::macros::parse_binding(*b)
+                        {
+                            format!("Macro {}", slot + 1)
+                        } else {
+                            m808_control::buttons::index_of(*b)
+                                .map(|i| m808_control::buttons::ACTIONS[i].name.to_string())
+                                .unwrap_or_else(|| "código desconhecido".to_string())
+                        };
                         println!("  botão {:>2}: {:02x} {:02x} {:02x} {:02x}  {}", i + 1, b[0], b[1], b[2], b[3], nome);
                         if let Some((slot, mode, loops)) = m808_control::macros::parse_binding(*b) {
                             println!("           -> macro {}, modo {:?}, loops {}", slot + 1, mode, loops);
@@ -96,6 +102,29 @@ fn main() {
                 let node = detection::usbfs_node().ok_or_else(|| "usbfs não encontrado".to_string())?;
                 usb_reset(&node).map_err(|e| e.to_string())?;
                 println!("USB reenumerado. Pressione o botão 8 com um editor de texto em foco.");
+                Ok(())
+            })();
+            if let Err(e) = resultado {
+                eprintln!("erro: {}", e);
+                std::process::exit(1);
+            }
+        }
+        Some("--fix-macro-button") => {
+            // Ajuste pontual pedido pelo usuário: macro 1 no botão 8 (modo
+            // "enquanto segurado") e botão 7 de volta para DPI-.
+            let resultado = (|| -> Result<(), String> {
+                let mut d = open()?;
+                let cfg = d.read_config().map_err(|e| e.to_string())?;
+                let mut depois = cfg.clone();
+                depois.profiles[0].buttons[6] = [0x89, 0, 0, 0]; // DPI-
+                depois.profiles[0].buttons[7] = macros::binding(0, MacroMode::WhileHeld, 1);
+                let plano = ApplyPlan::from_diff(&cfg, &depois).map_err(|e| e.to_string())?;
+                let r = apply_plan(&mut d.transport, &plano, &cfg, &depois, true, true, 8)
+                    .map_err(|e| e.to_string())?;
+                println!("botões: {} (confirmado={})", r.message, r.confirmed);
+                let node = detection::usbfs_node().ok_or_else(|| "usbfs não encontrado".to_string())?;
+                usb_reset(&node).map_err(|e| e.to_string())?;
+                println!("USB reenumerado.");
                 Ok(())
             })();
             if let Err(e) = resultado {
